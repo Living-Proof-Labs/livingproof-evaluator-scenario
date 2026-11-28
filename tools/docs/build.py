@@ -2,7 +2,8 @@
 """Stage authored pages and references generated from the installed checkout.
 
 Verify builds the manual for the version the release will tag (#63) and passes it in
-as MANUAL_VERSION, with the matching Python package version as MANUAL_PACKAGE_VERSION.
+as MANUAL_VERSION; the docs workflow installs the package as MANUAL_PACKAGE_VERSION
+(the release itself, or <base>.dev<run number> for a preview).
 The build refuses an installed package whose version differs, records `version` and,
 for a stable release, `release_tag` in build.json, and shows "Docs: v<version>". A
 local build has no MANUAL_VERSION, says "development" and is never deployed.

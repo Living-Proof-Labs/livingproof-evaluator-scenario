@@ -14,9 +14,6 @@ on:
       version:
         type: string
         required: true
-      package-version:
-        type: string
-        required: true
       plan-run:
         type: string
         required: true
@@ -64,7 +61,6 @@ jobs:
     env:
       SOURCE_SHA: ${{ inputs.source-commit }}
       MANUAL_VERSION: ${{ inputs.version }}
-      MANUAL_PACKAGE_VERSION: ${{ inputs.package-version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -85,7 +81,6 @@ jobs:
           test "$PLAN_RUN" = "$GITHUB_RUN_ID"
           test "$PLAN_ATTEMPT" = "$GITHUB_RUN_ATTEMPT"
           test -n "$MANUAL_VERSION"
-          test -n "$MANUAL_PACKAGE_VERSION"
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           python-version: '3.12'
@@ -94,12 +89,23 @@ jobs:
           version: '3.54.0'
       - run: task setup
       # The release tag does not exist yet, so hatch-vcs would report a development
-      # version. Rebuild only this package as the planned version (dependencies are
-      # already installed by task setup); tools/docs/build.py refuses a build whose
-      # installed version differs from it.
+      # version. A release installs the package as exactly the release version. A
+      # preview uses <base>.dev<run number>, because the shared PEP 440 preview
+      # version overflows uv's version parser. tools/docs/build.py refuses a build
+      # whose installed version differs from this.
+      - name: Choose the package version the manual is built for
+        run: |
+          set -euo pipefail
+          if [[ "$MANUAL_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            package="$MANUAL_VERSION"
+          else
+            package="${MANUAL_VERSION%%-*}.dev${GITHUB_RUN_NUMBER}"
+          fi
+          echo "MANUAL_PACKAGE_VERSION=$package" >> "$GITHUB_ENV"
+      # Dependencies are already installed by task setup; rebuild only this package.
       - name: Install the package as the planned release version
         env:
-          SETUPTOOLS_SCM_PRETEND_VERSION: ${{ inputs.package-version }}
+          SETUPTOOLS_SCM_PRETEND_VERSION: ${{ env.MANUAL_PACKAGE_VERSION }}
         run: uv sync --locked --no-python-downloads --reinstall-package livingproof-evaluator-scenario
       - run: task docs:setup
       - run: task docs:build

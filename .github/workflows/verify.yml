@@ -134,7 +134,6 @@ jobs:
     with:
       source-commit: ${{ needs.version.outputs.commit }}
       version: ${{ needs.version.outputs.semver-version }}
-      package-version: ${{ needs.version.outputs.pep440-version }}
       plan-run: ${{ needs.version.outputs.run-id }}
       plan-attempt: ${{ needs.version.outputs.run-attempt }}
   smoke:

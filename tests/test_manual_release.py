@@ -8,8 +8,11 @@ deploy, the version wiring between them, and the build's refusal of any other ve
 """
 
 import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -109,7 +112,6 @@ def test_manual_is_built_for_the_planned_version_after_the_smoke():
     assert mapping(manual, "with") == {
         "source-commit": "${{ needs.version.outputs.commit }}",
         "version": "${{ needs.version.outputs.semver-version }}",
-        "package-version": "${{ needs.version.outputs.pep440-version }}",
         "plan-run": "${{ needs.version.outputs.run-id }}",
         "plan-attempt": "${{ needs.version.outputs.run-attempt }}",
     }
@@ -191,7 +193,6 @@ def test_docs_build_installs_and_records_the_planned_version():
     assert re.findall(r"^      ([\w-]+):$", inputs, flags=re.MULTILINE) == [
         "source-commit",
         "version",
-        "package-version",
         "plan-run",
         "plan-attempt",
     ]
@@ -199,16 +200,44 @@ def test_docs_build_installs_and_records_the_planned_version():
     assert mapping(build_job, "env") == {
         "SOURCE_SHA": "${{ inputs.source-commit }}",
         "MANUAL_VERSION": "${{ inputs.version }}",
-        "MANUAL_PACKAGE_VERSION": "${{ inputs.package-version }}",
     }
     install = step(build_job, "Install the package as the planned release version")
-    assert "SETUPTOOLS_SCM_PRETEND_VERSION: ${{ inputs.package-version }}" in install
+    assert "SETUPTOOLS_SCM_PRETEND_VERSION: ${{ env.MANUAL_PACKAGE_VERSION }}" in install
+    choose = step(build_job, "Choose the package version the manual is built for")
+    assert build_job.index(choose) < build_job.index(install)
     assert build_job.index("run: task setup") < build_job.index(install)
     assert "--reinstall-package livingproof-evaluator-scenario" in install
     assert build_job.index(install) < build_job.index("run: task docs:build")
     package = step(build_job, "Package Pages from the verified source")
     assert "'version': os.environ['MANUAL_VERSION']" in package
     assert "artifacts/site/build.json" in package
+
+
+def chosen_package_version(manual_version, run_number="9"):
+    block = step(job(DOCS, "build"), "Choose the package version the manual is built for")
+    script = re.search(r"run: \|\n((?:          .*\n?)+)", block).group(1)
+    script = "\n".join(line[10:] for line in script.splitlines())
+    with tempfile.NamedTemporaryFile("r") as env_file:
+        subprocess.run(
+            ["bash", "-c", script],
+            env={
+                "PATH": os.environ["PATH"],
+                "MANUAL_VERSION": manual_version,
+                "GITHUB_RUN_NUMBER": run_number,
+                "GITHUB_ENV": env_file.name,
+            },
+            check=True,
+        )
+        return env_file.read().strip()
+
+
+def test_a_release_installs_the_package_as_exactly_the_release():
+    assert chosen_package_version("1.7.1") == "MANUAL_PACKAGE_VERSION=1.7.1"
+
+
+def test_a_preview_installs_a_parseable_dev_version_of_its_base():
+    assert chosen_package_version("1.7.1-pr.74.9.1", "9") == "MANUAL_PACKAGE_VERSION=1.7.1.dev9"
+    assert chosen_package_version("1.8.0-main.12.1", "12") == "MANUAL_PACKAGE_VERSION=1.8.0.dev12"
 
 
 class TestManualVersion:
@@ -228,8 +257,8 @@ class TestManualVersion:
             build.manual_version(env, "1.7.0.dev1")
 
     def test_a_preview_build_matches_its_pep440_package_version(self):
-        env = {"MANUAL_VERSION": "1.7.1-pr.74.9.1", "MANUAL_PACKAGE_VERSION": "1.7.1.dev9001"}
-        assert build.manual_version(env, "1.7.1.dev9001") == "1.7.1-pr.74.9.1"
+        env = {"MANUAL_VERSION": "1.7.1-pr.74.9.1", "MANUAL_PACKAGE_VERSION": "1.7.1.dev9"}
+        assert build.manual_version(env, "1.7.1.dev9") == "1.7.1-pr.74.9.1"
 
     def test_a_missing_package_version_is_refused(self):
         with pytest.raises(SystemExit, match="planned build version"):
