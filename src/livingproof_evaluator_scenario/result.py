@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata
 import json
+import re
 from importlib import resources
 from pathlib import Path
 
@@ -52,9 +53,26 @@ THRESHOLDS_ROLE = "thresholds"
 THRESHOLDS_FILENAME = "thresholds.json"
 
 
+# The evaluator-result contract's evaluator.version is SemVer. hatch-vcs fills the installed
+# version from the git tag and reports a PEP 440 development version (1.6.3.devN) for every
+# commit after a release, which the schema refuses. Map it onto a SemVer pre-release.
+_SEMVER = re.compile(
+    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+)
+_PEP440_DEV = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?\.dev(0|[1-9]\d*)$")
+
+
 def package_version() -> str:
-    """Installed distribution version. hatch-vcs fills it from the git tag."""
-    return importlib.metadata.version(DISTRIBUTION)
+    """Installed distribution version as SemVer. hatch-vcs fills it from the git tag."""
+    raw = importlib.metadata.version(DISTRIBUTION)
+    if _SEMVER.fullmatch(raw):
+        return raw
+    match = _PEP440_DEV.fullmatch(raw)
+    if match:
+        major, minor, patch, dev = match.groups()
+        return f"{major}.{minor}.{patch or '0'}-dev.{dev}"
+    return "0.1.0"
 
 
 def trial_id(configuration: str, index: int) -> str:
