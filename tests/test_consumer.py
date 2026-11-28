@@ -17,6 +17,7 @@ SHA = "a" * 40
 G1 = "Living-Proof-Labs/livingproof-unitree-g1"
 G1_COMMIT = "d554c8243a12849dc7fe8acc1921bb3d4e5239a7"
 VERSION = "1.6.3.dev2"
+RESULT_VERSION = "1.6.3-dev.2"
 DEFINITION = "unitree-g1-stock-mujoco-smoke"
 
 
@@ -66,7 +67,7 @@ def artifacts(tmp_path):
         inputs.append({"role": role, "uri": uri, "sha256": _write(base, uri, role.encode())})
     scenario = {
         "format": "livingproof-evaluator-result/1.1.0",
-        "evaluator": {"id": consumer.IDENTITY, "kind": "scenario", "version": VERSION},
+        "evaluator": {"id": consumer.IDENTITY, "kind": "scenario", "version": RESULT_VERSION},
         "inputs": inputs,
         "scenario": {
             "trial_id": "stock-seed-01",
@@ -120,7 +121,7 @@ def rewrite(fixture, **changes):
 def test_accepts_bound_success(artifacts):
     summary = run(artifacts)
     assert summary["commit"] == SHA
-    assert summary["version"] == VERSION
+    assert summary["version"] == RESULT_VERSION
     assert summary["steps"] == 2
 
 
@@ -254,7 +255,7 @@ def test_rejects_false_proof(artifacts, kind):
     elif kind == "kind":
         outcome["evaluator"]["kind"] = "advisory"
     elif kind == "version":
-        outcome["evaluator"]["version"] = "1.6.0"
+        outcome["evaluator"]["version"] = VERSION
     elif kind == "no-steps":
         outcome["scenario"]["steps"] = []
     elif kind == "inconclusive":
