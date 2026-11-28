@@ -109,7 +109,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@7c73f4acc4c25f2b158400dd5dfce7fedbdef23e # v3.13.1
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@70f11c7d6b6c64017fc9c2e6389e16f9c63dc967 # v3.13.2
     with:
       definitions: tests/consumer/*.toml
       # The robot under test is the pinned G1 (the peeled commit of livingproof-unitree-g1
@@ -188,7 +188,7 @@ jobs:
           path: artifacts/smoke-report
       - name: Place the thresholds the report cites under media
         run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
-      - uses: Living-Proof-Labs/verification-reports-action/site@7c73f4acc4c25f2b158400dd5dfce7fedbdef23e # v3.13.1
+      - uses: Living-Proof-Labs/verification-reports-action/site@70f11c7d6b6c64017fc9c2e6389e16f9c63dc967 # v3.13.2
         with:
           runs-dir: artifacts/smoke-report
           output-dir: artifacts/reports-site/reports
