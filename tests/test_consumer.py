@@ -17,7 +17,7 @@ SHA = "a" * 40
 G1 = "Living-Proof-Labs/livingproof-unitree-g1"
 G1_COMMIT = "d554c8243a12849dc7fe8acc1921bb3d4e5239a7"
 VERSION = "1.6.3.dev2"
-DEFINITION = "unitree-g1-stock-mujoco-hallway"
+DEFINITION = "unitree-g1-stock-mujoco-smoke"
 
 
 def _write(root, uri, data):
@@ -71,8 +71,8 @@ def artifacts(tmp_path):
         "scenario": {
             "trial_id": "stock-seed-01",
             "steps": [
-                {"id": "hallway-exit-reached", "verdict": "PASS"},
-                {"id": "hallway-fall", "verdict": "FAIL"},
+                {"id": "step-one", "verdict": "PASS"},
+                {"id": "step-two", "verdict": "FAIL"},
             ],
         },
     }
@@ -82,9 +82,7 @@ def artifacts(tmp_path):
             "results": [{"id": "stock-seed-01", "evaluator_results": [scenario]}],
         }
     }
-    (folder / "report.html").write_text(
-        f"<p>{consumer.IDENTITY} hallway-exit-reached hallway-fall</p>"
-    )
+    (folder / "report.html").write_text(f"<p>{consumer.IDENTITY} step-one step-two</p>")
     provenance = tmp_path / "provenance"
     _write(
         provenance / "scenario",
@@ -367,7 +365,8 @@ def test_smoke_proof_reads_the_commit_under_test_and_the_scenario_provenance():
 
 def test_definition_and_lock_are_the_one_trial_smoke():
     folder = ROOT / "tests/consumer"
-    lock = json.loads((folder / "unitree-g1-stock-mujoco-hallway.lock.json").read_bytes())
+    (lock_path,) = folder.glob("*.lock.json")
+    lock = json.loads(lock_path.read_bytes())
     definition = folder / lock["definition"]["path"]
     assert hashlib.sha256(definition.read_bytes()).hexdigest() == lock["definition"]["sha256"]
     assert "evaluators" not in lock
