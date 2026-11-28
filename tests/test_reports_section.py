@@ -251,6 +251,11 @@ def test_home_page_and_nav_link_to_the_live_reports_not_an_artifact():
         assert not ARTIFACT_URL.search(text)
 
 
+def test_reports_url_is_the_manual_site_url_plus_reports():
+    site_url = re.search(r"^site_url:\s+(\S+)", MKDOCS, flags=re.MULTILINE).group(1)
+    assert REPORTS_URL == site_url.rstrip("/") + "/reports/"
+
+
 def test_docs_deploys_after_successful_verify_on_main_not_on_a_bare_push():
     assert "workflows: [Verify]" in DOCS
     assert "types: [completed]" in DOCS

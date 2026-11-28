@@ -3,6 +3,7 @@
 
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 from urllib.parse import unquote, urlsplit
 
 
@@ -41,5 +42,12 @@ for path, page in pages.items():
         assert target.exists(), f"{path.name}: missing {link}"
         if url.fragment and target in pages:
             assert unquote(url.fragment) in pages[target].ids, f"{path.name}: missing {link}"
+
+mkdocs = Path("mkdocs.yml").read_text()
+site_url = re.search(r"^site_url:\s+(\S+)", mkdocs, flags=re.MULTILINE).group(1).rstrip("/")
+reports_url = f"{site_url}/reports/"
+for path, page in pages.items():
+    assert reports_url in page.links, f"{path.name}: missing reports link {reports_url}"
+
 assert (root / "build.json").is_file(), "Missing source identity"
 print(f"PASS: {len(pages)} HTML pages; local links/fragments and brand verified")
