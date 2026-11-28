@@ -35,7 +35,7 @@ Verification Reports Action smoke against the pinned Unitree G1 walk-hallway
 trial. Consult the exact run and revision; this manual does not assert that an
 unobserved run passed. No software line coverage is measured or claimed here.
 
-After Verify succeeds on `main`, the Docs workflow publishes that smoke report
+When Verify releases a commit on `main`, it publishes that smoke report
 in this manual at
 <https://docs.livingprooflabs.com/livingproof-evaluator-scenario/reports/>,
 from the `scenario-smoke-report` artifact of the Verify run for the exact
@@ -49,13 +49,21 @@ These checks do not establish external link availability or live site usability.
 
 ## Publication
 
-The Docs workflow builds pull requests with read-only permissions and retains the
-site for 14 days. It deploys only after a successful Verify run on `main` (or a
-manual dispatch of current main), so the smoke report for that exact commit is
-already present, and copies that report into `/reports/` after the page checks.
-Immediately before publishing, it reads the current main commit from GitHub and
-rejects a stale candidate or failed lookup. Workflow concurrency serializes main
-deployments.
+The manual is release-first. Verify plans the version the release will tag with
+the shared read-only semantic-release candidate, then its `manual` job (which calls
+`.github/workflows/docs.yml`) builds the manual for that version, after the Scenario
+smoke proof, with the package installed at that version. The build refuses a
+package whose version differs, records `version` and `release_tag` in
+`build.json`, and shows "Docs: v<version>" on the Version and source page. The
+`release` job runs only when its version and commit match the sealed manual, so a
+failed smoke proof also blocks the release. The `deploy` job runs after the
+release is published and copies the smoke report into `/reports/` as part of the
+sealed tar built before it. Inside the `github-pages` deployment lock it checks
+that the release tag is a published stable release at the exact commit and that
+the commit is still current main, and refuses otherwise. Pull requests build and
+retain the manual for 14 days with read-only permissions and never deploy. A
+manual dispatch of Verify with an existing `release_tag` retries the Pages
+deployment for current main.
 Repository Pages must use GitHub Actions and the `github-pages` environment must
 allow main. Setting or changing these controls requires the owner's action-time
 authorization. This change does not enable Pages or change security settings.

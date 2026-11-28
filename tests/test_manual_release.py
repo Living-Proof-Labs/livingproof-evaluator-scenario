@@ -1,0 +1,273 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The manual is release-first (#63): built for the release version, deployed after it.
+
+Copied from livingproof-evaluator-run's release-to-manual contract. The live manual
+showed a hatch-vcs development version because Docs built on every push before the
+release tagged the commit. These tests pin the order version -> manual -> release ->
+deploy, the version wiring between them, and the build's refusal of any other version.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "docs"))
+import build  # noqa: E402
+
+WORKFLOWS = ROOT / ".github" / "workflows"
+VERIFY = (WORKFLOWS / "verify.yml").read_text()
+DOCS = (WORKFLOWS / "docs.yml").read_text()
+RENOVATE = ROOT / "renovate.json"
+GUIDELINES_WORKFLOW = "Living-Proof-Labs/collaboration-guidelines/.github/workflows/"
+PRESET_PREFIX = "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#"
+PUBLISHED_TAG = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
+SHA = "c" * 40
+LOCK = {"repository": "r", "commit": "b" * 40, "path": "p", "sha256": "0" * 64}
+
+
+def job(text, name):
+    body = text.split(f"\n  {name}:\n", 1)[1]
+    return re.split(r"^  (?=[\w-]+:\s*$)", body, flags=re.MULTILINE)[0]
+
+
+def jobs(text):
+    return re.findall(r"^  ([\w-]+):\s*$", text.split("\njobs:\n", 1)[1], flags=re.MULTILINE)
+
+
+def needs(block):
+    found = re.search(r"^    needs: (?:\[([^\]]*)\]|(\S+))$", block, flags=re.MULTILINE)
+    assert found, block[:200]
+    return {n.strip() for n in (found.group(1) or found.group(2)).split(",")}
+
+
+def scalar(block, key, indent=4):
+    found = re.search(rf"^{' ' * indent}{re.escape(key)}: (.+)$", block, flags=re.MULTILINE)
+    return found and found.group(1).strip()
+
+
+def condition(block):
+    """A job's folded `if: >-` condition, on one line."""
+    found = re.search(r"^    if: >-\n((?:      .*\n)+)", block, flags=re.MULTILINE)
+    assert found, block[:200]
+    return " ".join(found.group(1).split())
+
+
+def mapping(block, key, indent=4):
+    inner = " " * (indent + 2)
+    found = re.search(
+        rf"^{' ' * indent}{re.escape(key)}:\n((?:{inner}\S.*\n)*)", block, flags=re.MULTILINE
+    )
+    assert found, key
+    return dict(re.findall(rf"^{inner}([\w-]+): (.+)$", found.group(1), flags=re.MULTILINE))
+
+
+def steps(block):
+    return re.split(r"^      - ", block.split("\n    steps:\n", 1)[1], flags=re.MULTILINE)[1:]
+
+
+def step(block, name):
+    return next(s for s in steps(block) if s.startswith(f"name: {name}\n"))
+
+
+def adopted_guidelines_tag():
+    config = json.loads(RENOVATE.read_text())
+    tags = [
+        item.removeprefix(PRESET_PREFIX)
+        for item in config["extends"]
+        if item.startswith(PRESET_PREFIX)
+    ]
+    assert len(tags) == 1, tags
+    assert PUBLISHED_TAG.fullmatch(tags[0]), tags[0]
+    return tags[0]
+
+
+def test_docs_is_only_called_by_verify_never_on_its_own_push_or_run():
+    # A Docs workflow on push or workflow_run deployed before the release tag existed.
+    on = DOCS.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    assert re.findall(r"^  ([\w_]+):", on, flags=re.MULTILINE) == ["workflow_call"]
+    assert "\npermissions:\n  contents: read\njobs:\n" in DOCS
+    assert jobs(DOCS) == ["build", "verify-pages-artifact"]
+    assert "pages: write" not in DOCS
+    assert "actions/deploy-pages@" not in DOCS
+    assert [p.name for p in WORKFLOWS.glob("*.yml") if "deploy-pages@" in p.read_text()] == [
+        "verify.yml"
+    ]
+
+
+def test_manual_is_built_for_the_planned_version_after_the_smoke():
+    tag = adopted_guidelines_tag()
+    version = job(VERIFY, "version")
+    assert scalar(version, "uses") == f"{GUIDELINES_WORKFLOW}semantic-release-candidate.yml@{tag}"
+    assert mapping(version, "permissions") == {"contents": "read"}
+    manual = job(VERIFY, "manual")
+    assert scalar(manual, "uses") == "./.github/workflows/docs.yml"
+    assert needs(manual) == {"version", "smoke-proof"}
+    assert mapping(manual, "with") == {
+        "source-commit": "${{ needs.version.outputs.commit }}",
+        "version": "${{ needs.version.outputs.semver-version }}",
+        "package-version": "${{ needs.version.outputs.pep440-version }}",
+        "plan-run": "${{ needs.version.outputs.run-id }}",
+        "plan-attempt": "${{ needs.version.outputs.run-attempt }}",
+    }
+
+
+def test_release_waits_for_the_manual_and_must_tag_its_version():
+    tag = adopted_guidelines_tag()
+    release = job(VERIFY, "release")
+    assert scalar(release, "uses") == f"{GUIDELINES_WORKFLOW}semantic-release.yml@{tag}"
+    assert needs(release) == {"verify", "version", "manual"}
+    when = condition(release)
+    for binding in (
+        "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+        "needs.version.outputs.version == needs.manual.outputs.pages-version",
+        "needs.version.outputs.git-tag == format('v{0}', needs.version.outputs.version)",
+        "needs.manual.outputs.pages-commit == github.sha",
+        "needs.manual.outputs.pages-attempt == github.run_attempt",
+    ):
+        assert binding in when, binding
+    assert mapping(release, "with") == {
+        "expected-version": "${{ needs.manual.outputs.pages-version }}",
+        "expected-commit": "${{ needs.manual.outputs.pages-commit }}",
+    }
+
+
+def test_release_waits_for_the_smoke_proof_through_the_manual():
+    """A failed or cancelled smoke proof on main skips the manual, and so the release."""
+    assert "manual" in needs(job(VERIFY, "release"))
+    manual = job(VERIFY, "manual")
+    assert "smoke-proof" in needs(manual)
+    when = condition(manual)
+    assert "needs.smoke-proof.result == 'success'" in when
+    # Only a pull request or a Pages retry may build the manual without the smoke.
+    skipped = re.search(r"needs\.smoke-proof\.result == 'skipped' && \(([^)]*)\)", when)
+    assert skipped, when
+    events = set(re.findall(r"github\.event_name == '(\w+)'", skipped.group(1)))
+    assert events == {"workflow_dispatch", "pull_request"}
+
+
+def test_deploy_is_after_the_published_release_of_the_manual_version():
+    deploy = job(VERIFY, "deploy")
+    assert needs(deploy) == {"manual", "release"}
+    when = condition(deploy)
+    for binding in (
+        "github.ref == 'refs/heads/main'",
+        "needs.release.result == 'success'",
+        "needs.release.outputs.published == 'true'",
+        "needs.release.outputs.version == needs.manual.outputs.pages-version",
+        "needs.release.outputs.commit == needs.manual.outputs.pages-commit",
+        "needs.release.result == 'skipped'",
+    ):
+        assert binding in when, binding
+    assert "pull_request" not in when
+    assert mapping(deploy, "permissions") == {"pages": "write", "id-token": "write"}
+    assert mapping(deploy, "concurrency") == {
+        "group": "github-pages",
+        "cancel-in-progress": "false",
+    }
+    assert mapping(deploy, "environment")["name"] == "github-pages"
+    env = mapping(deploy, "env")
+    assert env["MANUAL_VERSION"] == "${{ needs.manual.outputs.pages-version }}"
+    assert env["RELEASE_TAG"] == "${{ needs.release.outputs.git-tag || inputs.release_tag }}"
+    last = steps(deploy)[-1]
+    assert "uses: actions/deploy-pages@" in last
+    assert "artifact_name: ${{ needs.manual.outputs.pages-name }}" in last
+    preflight = steps(deploy)[0]
+    for binding in (
+        'test "$RELEASE_TAG" = "v$MANUAL_VERSION"',
+        'test "$SOURCE_SHA" = "$GITHUB_SHA"',
+        'test "$ARTIFACT_NAME" = "github-pages-$PRODUCER_ATTEMPT"',
+        ".draft == false and .prerelease == false",
+        "refs/heads/main",
+    ):
+        assert binding in preflight, binding
+
+
+def test_docs_build_installs_and_records_the_planned_version():
+    inputs = DOCS.split("\n    inputs:\n", 1)[1].split("\n    outputs:\n", 1)[0]
+    assert re.findall(r"^      ([\w-]+):$", inputs, flags=re.MULTILINE) == [
+        "source-commit",
+        "version",
+        "package-version",
+        "plan-run",
+        "plan-attempt",
+    ]
+    build_job = job(DOCS, "build")
+    assert mapping(build_job, "env") == {
+        "SOURCE_SHA": "${{ inputs.source-commit }}",
+        "MANUAL_VERSION": "${{ inputs.version }}",
+        "MANUAL_PACKAGE_VERSION": "${{ inputs.package-version }}",
+    }
+    install = step(build_job, "Install the package as the planned release version")
+    assert "SETUPTOOLS_SCM_PRETEND_VERSION: ${{ inputs.package-version }}" in install
+    assert build_job.index("run: task setup") < build_job.index(install)
+    assert "--reinstall-package livingproof-evaluator-scenario" in install
+    assert build_job.index(install) < build_job.index("run: task docs:build")
+    package = step(build_job, "Package Pages from the verified source")
+    assert "'version': os.environ['MANUAL_VERSION']" in package
+    assert "artifacts/site/build.json" in package
+
+
+class TestManualVersion:
+    def test_a_release_build_names_the_release(self):
+        env = {"MANUAL_VERSION": "1.7.0", "MANUAL_PACKAGE_VERSION": "1.7.0"}
+        assert build.manual_version(env, "1.7.0") == "1.7.0"
+
+    def test_a_development_package_is_refused_for_a_release(self):
+        # The #63 failure: v1.6.1 published with package_version 1.6.1.dev2.
+        env = {"MANUAL_VERSION": "1.6.1", "MANUAL_PACKAGE_VERSION": "1.6.1"}
+        with pytest.raises(SystemExit, match="not the planned build version"):
+            build.manual_version(env, "1.6.1.dev2")
+
+    def test_a_planned_package_version_that_is_not_the_release_is_refused(self):
+        env = {"MANUAL_VERSION": "1.7.0", "MANUAL_PACKAGE_VERSION": "1.7.0.dev1"}
+        with pytest.raises(SystemExit, match="differs from release"):
+            build.manual_version(env, "1.7.0.dev1")
+
+    def test_a_preview_build_matches_its_pep440_package_version(self):
+        env = {"MANUAL_VERSION": "1.7.1-pr.74.9.1", "MANUAL_PACKAGE_VERSION": "1.7.1.dev9001"}
+        assert build.manual_version(env, "1.7.1.dev9001") == "1.7.1-pr.74.9.1"
+
+    def test_a_missing_package_version_is_refused(self):
+        with pytest.raises(SystemExit, match="planned build version"):
+            build.manual_version({"MANUAL_VERSION": "1.7.0"}, "1.7.0")
+
+    def test_an_invalid_version_is_refused(self):
+        for bad in ("v1.7.0", "1.7", "latest"):
+            with pytest.raises(SystemExit, match="Invalid manual build version"):
+                build.manual_version({"MANUAL_VERSION": bad}, "1.7.0")
+
+    def test_a_local_build_is_development(self):
+        assert build.manual_version({}, "1.7.1.dev3") == "development"
+
+
+class TestPublishedIdentity:
+    def test_a_release_records_release_tag_and_version(self):
+        env = {"GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "1"}
+        identity = build.build_identity("1.7.0", SHA, False, "1.7.0", LOCK, env)
+        assert identity["release_tag"] == "v1.7.0"
+        assert identity["version"] == "1.7.0"
+        assert identity["source_commit"] == SHA
+        assert identity["source_dirty"] is False
+        assert (identity["run_id"], identity["run_attempt"]) == ("42", "1")
+        # docs:check:live in Living-Proof-Labs/.github reads release_tag first.
+        assert list(identity).index("version") < list(identity).index("package_version")
+
+    def test_a_preview_or_local_build_claims_no_release_tag(self):
+        for version in ("1.7.1-pr.74.9.1", "development"):
+            identity = build.build_identity(version, SHA, False, "1.7.1-dev.3", LOCK, {})
+            assert "release_tag" not in identity
+            assert identity["version"] == version
+
+    def test_the_version_page_shows_the_release_not_development(self):
+        page = build.version_page("1.7.0", SHA, "1.7.0")
+        assert "Docs: v1.7.0 · " in page
+        assert "Docs: development" not in page
+        assert "not an independently claimed stable release" not in page
+        assert "/releases/tag/v1.7.0" in page
+
+    def test_a_local_version_page_still_says_development(self):
+        assert "Docs: development · " in build.version_page("development", SHA, "1.7.1-dev.3")
