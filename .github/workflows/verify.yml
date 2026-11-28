@@ -96,13 +96,83 @@ jobs:
           echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$ACTIONLINT_ARCHIVE" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$ACTIONLINT_ARCHIVE" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+  smoke:
+    name: Released Reports Action / Scenario only
+    needs: verify
+    # Same-repository pull requests, merge groups and main. A fork's token is read-only and
+    # the released workflow declares pull-requests: write, so a fork's change is not run here.
+    # The nested workflow installs the evaluator in jobs that have contents: read and no
+    # token in their environment. Only its comment job writes, and comment: false skips it.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@5ae0af9a34f13f1d4f190fec07c9cd659eda4333 # v3.13.0
+    with:
+      definitions: tests/consumer/*.toml
+      # The robot under test is the pinned G1 (the peeled commit of livingproof-unitree-g1
+      # v2.3.34), as in the Action's own smoke. Without these inputs the Action grades the
+      # caller, which is this evaluator, as the robot and refuses it before any trial.
+      repository: Living-Proof-Labs/livingproof-unitree-g1
+      ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7
+      artifact-name: scenario-smoke-report
+      media: true
+      comment: false
+      evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ github.event.pull_request.head.sha || github.sha }}/livingproof-evaluator.json
+  smoke-proof:
+    name: Scenario smoke provenance
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: scenario-smoke-report-plan
+          path: artifacts/smoke-plan
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: scenario-smoke-report
+          path: artifacts/smoke-report
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: "*evaluator-results-livingproof-scenario*"
+          path: artifacts/smoke-provenance
+      - name: Link the rendered report
+        run: |
+          {
+            echo "### Scenario report"
+            echo "Open \`report.html\` from the \`scenario-smoke-report\` artifact (30 days): ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}#artifacts"
+            echo "It is the released Reports Action's report for the one-trial G1 smoke, evaluated by this commit. A robot FAIL in it is expected and is not this check's result. Nothing is deployed to Pages."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Require this commit's successful Scenario result
+        env:
+          TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/assert_consumer.py --plan artifacts/smoke-plan/plan.json --reports artifacts/smoke-report --provenance artifacts/smoke-provenance --commit "$TESTED_COMMIT" > "$RUNNER_TEMP/proof.json"
+          cat "$RUNNER_TEMP/proof.json"
+          {
+            echo "Scenario-only smoke proof passed for \`$TESTED_COMMIT\`."
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/proof.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify]
+    needs: [verify, smoke, smoke-proof]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
