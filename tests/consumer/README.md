@@ -7,7 +7,7 @@ under test is the pull request head, or the merge-group or `main` commit.
 
 Download `scenario-smoke-report` from the run (30 days) and open `report.html` to see the
 report panel for this commit. The run summary links it. Nothing is deployed to Pages and no
-Action version is bumped. The stock G1 fails this hallway on a lateral limit, so a robot
+Action version is bumped. The stock G1 failed this hallway on a lateral limit in the Action's own smoke, so a robot
 FAIL in the report is expected. This check is about the Scenario evaluator's result, not the
 robot's grade.
 
@@ -32,7 +32,8 @@ v2.3.34); without them the Action treats the calling repository as the robot.
   that exited 0 and recorded an installed version. A `refused` or `failure` outcome, or no
   provenance, fails. The media phase may be `skipped`;
 - the report has exactly one trial with exactly one evaluator result, `livingproof-scenario`,
-  of kind `scenario`, at the installed version, with every step judged PASS or FAIL
+  of kind `scenario`, at the installed version in SemVer form (`1.6.3.dev4` is reported as
+  `1.6.3-dev.4`), with every step judged PASS or FAIL
   (INCONCLUSIVE fails), and no Run Integrity or advisory result;
 - every input the result names is in the report and matches its sha256;
 - `report.html` exists and shows the Scenario evaluator and each step.
