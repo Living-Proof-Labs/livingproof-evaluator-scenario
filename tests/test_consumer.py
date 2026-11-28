@@ -303,7 +303,42 @@ def test_rejects_a_commit_that_is_not_a_full_sha(artifacts, commit):
 
 
 WORKFLOW = (ROOT / ".github/workflows/verify.yml").read_text()
-ACTION_SHA = "5ae0af9a34f13f1d4f190fec07c9cd659eda4333"
+ACTION_REPO = "Living-Proof-Labs/verification-reports-action"
+ACTION_PIN = re.compile(
+    rf"^\s+uses:\s*{re.escape(ACTION_REPO)}"
+    rf"(?:/(?P<path>[\w./-]+))?@(?P<ref>\S+)(?:[ \t]+#\s*(?P<comment>\S+))?\s*$",
+    re.MULTILINE,
+)
+_RELEASE_REF = re.compile(r"^(?:[0-9a-f]{40}|v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$")
+
+
+def _workflow_texts():
+    return [path.read_text() for path in sorted((ROOT / ".github/workflows").glob("*.yml"))]
+
+
+def action_pins(text=None):
+    """Every verification-reports-action `uses:` pin in the workflow files, or in `text`."""
+    if text is None:
+        text = "\n".join(_workflow_texts())
+    return list(ACTION_PIN.finditer(text))
+
+
+def released_action_pin(pins):
+    """Require one exact release tag or SHA, the same on every use, comments included."""
+    assert pins, "expected a verification-reports-action pin"
+    refs = {match.group("ref") for match in pins}
+    assert len(refs) == 1, f"Action pins disagree: {sorted(refs)}"
+    ref = next(iter(refs))
+    assert _RELEASE_REF.fullmatch(ref), ref
+    comments = {match.group("comment") or "" for match in pins}
+    assert len(comments) == 1, f"Action pin comments disagree: {sorted(comments)}"
+    comment = comments.pop()
+    if re.fullmatch(r"[0-9a-f]{40}", ref):
+        if comment:
+            assert _RELEASE_REF.fullmatch(comment) and comment.startswith("v"), comment
+    elif comment:
+        assert comment == ref, (comment, ref)
+    return ref, comment
 
 
 def job(name):
@@ -312,13 +347,29 @@ def job(name):
 
 
 def test_smoke_job_uses_the_released_workflow_pinned_by_sha():
+    ref, comment = released_action_pin(action_pins())
     smoke = job("smoke")
-    assert f"report.yml@{ACTION_SHA} # v3.13.0" in smoke
+    smoke_pins = action_pins(smoke)
+    assert smoke_pins
+    assert released_action_pin(smoke_pins) == (ref, comment)
     assert "needs: verify" in smoke
     assert "definitions: tests/consumer/*.toml" in smoke
     assert "artifact-name: scenario-smoke-report" in smoke
     assert "media: true" in smoke
     assert "comment: false" in smoke
+
+
+def test_action_pins_fail_when_one_copy_differs():
+    pins = action_pins()
+    ref, comment = released_action_pin(pins)
+    other = "0" * 40 if re.fullmatch(r"[0-9a-f]{40}", ref) else "v0.0.0"
+    suffix = f" # {comment}" if comment else ""
+    drifted = (
+        pins[0].group(0)
+        + f"\n    uses: {ACTION_REPO}/.github/workflows/report.yml@{other}{suffix}\n"
+    )
+    with pytest.raises(AssertionError, match="disagree"):
+        released_action_pin(action_pins(drifted))
 
 
 def test_smoke_grades_the_pinned_g1_not_the_evaluator_repository():
