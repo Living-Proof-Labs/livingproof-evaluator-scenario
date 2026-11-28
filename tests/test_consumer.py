@@ -372,3 +372,11 @@ def test_definition_and_lock_are_the_one_trial_smoke():
     assert "evaluators" not in lock
     assert lock["plan"]["trials"]["count"] == 1
     assert lock["robot"]["configurations"] == ["stock"]
+
+
+def test_smoke_proof_cannot_be_masked_by_a_pipe():
+    """GitHub's default `bash -e` has no pipefail, so `check | tee` would hide a failed check."""
+    proof = job("smoke-proof")
+    step = proof.split("- name: Require this commit's successful Scenario result")[1]
+    assert "set -euo pipefail" in step
+    assert not re.search(r"assert_consumer\.py[^\n]*\|", step)
