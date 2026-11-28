@@ -156,7 +156,9 @@ jobs:
         env:
           TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          python3 tools/assert_consumer.py --plan artifacts/smoke-plan/plan.json --reports artifacts/smoke-report --provenance artifacts/smoke-provenance --commit "$TESTED_COMMIT" | tee "$RUNNER_TEMP/proof.json"
+          set -euo pipefail
+          python3 tools/assert_consumer.py --plan artifacts/smoke-plan/plan.json --reports artifacts/smoke-report --provenance artifacts/smoke-provenance --commit "$TESTED_COMMIT" > "$RUNNER_TEMP/proof.json"
+          cat "$RUNNER_TEMP/proof.json"
           {
             echo "Scenario-only smoke proof passed for \`$TESTED_COMMIT\`."
             echo
