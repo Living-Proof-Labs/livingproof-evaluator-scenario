@@ -25,6 +25,18 @@ and world places to
 These are source links; find available rendered manuals through
 [Documentation home](https://docs.livingprooflabs.com/).
 
+## Latest reports
+
+After Verify succeeds on `main`, this manual publishes the Scenario-only
+[Verification Reports Action](https://github.com/Living-Proof-Labs/verification-reports-action)
+smoke for that commit. Open the
+[latest reports](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/reports/).
+That page is the rendered report on this manual, not a temporary CI artifact.
+
+The smoke grades the pinned Unitree G1 walk-hallway trial with this evaluator.
+A robot FAIL on that trial is the robot's result, not a failure of this
+evaluator.
+
 [Source](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario) ·
 [Help / report an issue](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/issues) ·
 [License](license.md) · [Version and source](version.md)

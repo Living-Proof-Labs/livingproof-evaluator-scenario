@@ -2,7 +2,9 @@
 name: Docs
 on:
   pull_request:
-  push:
+  workflow_run:
+    workflows: [Verify]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 permissions:
@@ -13,14 +15,27 @@ concurrency:
 jobs:
   build:
     # No published development image yet; same hosted fallback as Verify.
+    # Deploy and the reports steps wait for a successful Verify push to main, so
+    # the smoke artifact for this exact commit already exists (the G1 pattern).
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_sha == github.sha)
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-tags: true
+          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           python-version: '3.12'
@@ -31,19 +46,106 @@ jobs:
       - run: task docs:setup
       - run: task docs:build
       - run: task docs:verify
+      # A published manual includes the reports of the Verify run for this commit.
+      # The run is chosen by a script that refuses any run that is not that
+      # commit's successful push to main. Page checks run first because the
+      # reporter's pages carry their own markup and stylesheet.
+      - name: Choose the Verify run that wrote the reports
+        id: report-run
+        if: >-
+          (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository &&
+           github.event.workflow_run.head_sha == github.sha) ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_RUN: ${{ github.event.workflow_run.id }}
+          PUBLISH_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: python3 tools/docs/reports_section.py select-run
+      - name: Download the Scenario smoke report
+        if: >-
+          (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository &&
+           github.event.workflow_run.head_sha == github.sha) ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: scenario-smoke-report
+          path: artifacts/smoke-report
+          run-id: ${{ steps.report-run.outputs.id }}
+          github-token: ${{ github.token }}
+      - name: Place the thresholds the report cites under media
+        if: >-
+          (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository &&
+           github.event.workflow_run.head_sha == github.sha) ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
+      - name: Build the reports section
+        id: reports
+        if: >-
+          (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository &&
+           github.event.workflow_run.head_sha == github.sha) ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        uses: Living-Proof-Labs/verification-reports-action/site@7c73f4acc4c25f2b158400dd5dfce7fedbdef23e # v3.13.1
+        with:
+          runs-dir: artifacts/smoke-report
+          output-dir: artifacts/reports-site/reports
+          evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ github.event.workflow_run.head_sha || github.sha }}/livingproof-evaluator.json
+          site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
+          upload-artifact: 'false'
+      - name: Add the reports section to the checked manual
+        if: >-
+          (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository &&
+           github.event.workflow_run.head_sha == github.sha) ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        env:
+          REPORTS_DIR: ${{ steps.reports.outputs.reports-dir }}
+        run: python3 tools/docs/reports_section.py add-reports artifacts/site
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: docs-${{ github.event.pull_request.head.sha || github.sha }}
+          name: docs-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
           path: artifacts/site
           retention-days: 14
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: >-
+          (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository &&
+           github.event.workflow_run.head_sha == github.sha) ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         with:
           path: artifacts/site
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_sha == github.sha) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     permissions:
       contents: read

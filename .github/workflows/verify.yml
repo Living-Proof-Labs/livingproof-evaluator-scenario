@@ -150,7 +150,7 @@ jobs:
           {
             echo "### Scenario report"
             echo "Open \`report.html\` from the \`scenario-smoke-report\` artifact (30 days): ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}#artifacts"
-            echo "It is the released Reports Action's report for the one-trial G1 smoke, evaluated by this commit. A robot FAIL in it is expected and is not this check's result. Nothing is deployed to Pages."
+            echo "It is the released Reports Action's report for the one-trial G1 smoke, evaluated by this commit. A robot FAIL in it is expected and is not this check's result. After Verify succeeds on main, the Docs workflow publishes this report at the manual's /reports/ page."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Require this commit's successful Scenario result
         env:
@@ -166,13 +166,42 @@ jobs:
             cat "$RUNNER_TEMP/proof.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  reports-site:
+    name: Reports section
+    # Builds the section a main Docs deploy publishes, from this run's own smoke
+    # artifact, so a report that cannot be published fails here and not at deploy.
+    # History is restored only when Docs deploys the manual.
+    needs: smoke-proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: scenario-smoke-report
+          path: artifacts/smoke-report
+      - name: Place the thresholds the report cites under media
+        run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
+      - uses: Living-Proof-Labs/verification-reports-action/site@7c73f4acc4c25f2b158400dd5dfce7fedbdef23e # v3.13.1
+        with:
+          runs-dir: artifacts/smoke-report
+          output-dir: artifacts/reports-site/reports
+          evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ github.event.pull_request.head.sha || github.sha }}/livingproof-evaluator.json
+          restore-history: 'false'
+          site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, smoke, smoke-proof]
+    needs: [verify, smoke, smoke-proof, reports-site]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}

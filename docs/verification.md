@@ -30,9 +30,17 @@ thresholds reference to those historical files would make them different
 documents from the run that stored them.
 
 [Verify workflow and results](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/actions/workflows/verify.yml)
-publishes JUnit evidence for amd64 and arm64. Consult the exact run and revision;
-this manual does not assert that an unobserved run passed. No software line
-coverage is measured or claimed here.
+publishes JUnit evidence for amd64 and arm64, and runs a Scenario-only
+Verification Reports Action smoke against the pinned Unitree G1 walk-hallway
+trial. Consult the exact run and revision; this manual does not assert that an
+unobserved run passed. No software line coverage is measured or claimed here.
+
+After Verify succeeds on `main`, the Docs workflow publishes that smoke report
+in this manual at
+<https://docs.livingprooflabs.com/livingproof-evaluator-scenario/reports/>,
+from the `scenario-smoke-report` artifact of the Verify run for the exact
+commit being deployed. The CI artifact is temporary and needs a GitHub
+sign-in; the manual page is the public copy.
 
 `task docs:build` generates command help, public function signatures/docstrings,
 Task summaries and source identity, then builds the manual with the pinned shared
@@ -42,9 +50,12 @@ These checks do not establish external link availability or live site usability.
 ## Publication
 
 The Docs workflow builds pull requests with read-only permissions and retains the
-site for 14 days. A separate deployment job publishes only successful main builds. Immediately before
-publishing, it reads the current main commit from GitHub and rejects a stale
-candidate or failed lookup. Workflow concurrency serializes main deployments.
+site for 14 days. It deploys only after a successful Verify run on `main` (or a
+manual dispatch of current main), so the smoke report for that exact commit is
+already present, and copies that report into `/reports/` after the page checks.
+Immediately before publishing, it reads the current main commit from GitHub and
+rejects a stale candidate or failed lookup. Workflow concurrency serializes main
+deployments.
 Repository Pages must use GitHub Actions and the `github-pages` environment must
 allow main. Setting or changing these controls requires the owner's action-time
 authorization. This change does not enable Pages or change security settings.
