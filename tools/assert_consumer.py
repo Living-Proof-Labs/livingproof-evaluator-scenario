@@ -29,6 +29,11 @@ def bound_file(root, uri, digest):
     require(hashlib.sha256(path.read_bytes()).hexdigest() == digest, f"digest mismatch: {uri}")
 
 
+def result_version(installed):
+    """The version the evaluator writes: SemVer, with a PEP 440 development release mapped."""
+    return re.sub(r"\.dev([0-9]+)$", r"-dev.\1", installed)
+
+
 def provenance_records(folder, line, commit):
     """Every provenance entry the trial jobs wrote, each for exactly the tested commit."""
     files = sorted(folder.rglob("evaluators-provenance.json"))
@@ -93,7 +98,7 @@ def verify(plan_path, reports, provenance, commit):
     require(evaluator["id"] == IDENTITY, "wrong evaluator identity")
     require(evaluator["kind"] == "scenario", "Scenario must stay a scenario evaluator")
     require(
-        evaluator["version"] == record["installed_version"],
+        evaluator["version"] == result_version(record["installed_version"]),
         "result version is not the installed commit's version",
     )
     steps = document["scenario"]["steps"]
