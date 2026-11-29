@@ -15,7 +15,7 @@ Each result names the evaluator: ``evaluator.id`` and ``evaluator.version``, and
 whose ``sha256`` is the digest of this package's own source, so the two can be checked together.
 
     python -m livingproof_evaluator_scenario.media manifest.json media out \\
-        --world world.json --identity git+https://github.com/ORG/REPO@COMMIT
+        --specs-root SPECS --worlds-root WORLDS --identity git+https://github.com/ORG/REPO@COMMIT
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from livingproof_scenario_parameters.parameters import (
 )
 
 from livingproof_evaluator_scenario import result, runner
+from livingproof_evaluator_scenario.catalog import catalog_inputs
 from livingproof_evaluator_scenario.checks import limits_alias, parameters_document
 from livingproof_evaluator_scenario.errors import EvaluationError
 
@@ -318,19 +319,55 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("manifest", type=Path)
     parser.add_argument("media", type=Path, help="the media directory (media.json and mcap/)")
     parser.add_argument("out", type=Path)
-    parser.add_argument("--world", type=Path, required=True)
+    parser.add_argument(
+        "--world",
+        type=Path,
+        help="a world.json file. Use it, or --specs-root with --worlds-root, not both",
+    )
+    parser.add_argument(
+        "--specs-root",
+        type=Path,
+        help=(
+            "A robot-capability-specs checkout (the directory that holds specs/). The scenario's "
+            "parameters.json is read from it, for the scenario the manifest's lock names"
+        ),
+    )
+    parser.add_argument(
+        "--worlds-root",
+        type=Path,
+        help=(
+            "A livingproof-worlds checkout (the directory that holds worlds/). The world the "
+            "manifest's lock names is read from it, and its sha256 must match the lock's"
+        ),
+    )
     parser.add_argument("--identity", required=True, help="the evaluator's commit or image digest")
     parser.add_argument("--started-at", default=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
     args = parser.parse_args(argv)
+    rooted = args.specs_root is not None or args.worlds_root is not None
+    if args.world is not None and rooted:
+        parser.error("--world cannot be combined with --specs-root or --worlds-root")
+    if args.world is None and not rooted:
+        parser.error("give --worlds-root and --specs-root, or --world")
     try:
+        parameters = None
+        if args.world is not None:
+            world = json.loads(args.world.read_text(encoding="utf-8"))
+        else:
+            manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+            world, parameters = catalog_inputs(manifest, args.specs_root, args.worlds_root)
+            if world is None:
+                raise EvaluationError(
+                    "ERROR: the scenario has no world document, so a recording has no route."
+                )
         written = write_media_run(
             args.manifest,
             args.media,
             args.out,
             started_at=args.started_at,
             completed_at=args.started_at,
-            world=json.loads(args.world.read_text(encoding="utf-8")),
+            world=world,
             identity=args.identity,
+            parameters=parameters,
         )
     except EvaluationError as exc:
         print(str(exc), file=sys.stderr)
