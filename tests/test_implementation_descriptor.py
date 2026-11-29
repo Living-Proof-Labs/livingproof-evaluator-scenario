@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The implementation descriptor ``livingproof-evaluator.json`` (issue 60).
 
-The schema copies under ``tests/fixtures/livingproof-evaluator-v1.11.0`` are livingproof-evaluator
-v1.11.0, commit ``474dda56311fad6a03715fdba4cd957dc510d459``. The pin is that tag and commit.
+The schema copies under ``tests/fixtures/livingproof-evaluator-v1.13.0`` are livingproof-evaluator
+v1.13.0, commit ``109f25cbe83ad0f01f6f773737c10e7fb5092dec``. The pin is that tag and commit.
 
-The trial command is the one livingproof-evaluator v1.11.0 shows for this package. Exit 0 writes
-results. Exit 1 is a refusal or an
-uncaught crash, and the descriptor maps that code to ``refused``. Exit 2 is an argparse usage
-error and is not listed, so it is a failure. This issue does not ask for a separate refusal code.
+The trial and media commands are the ones livingproof-evaluator v1.13.0 shows for this package:
+optional ``{specs_root}`` and ``{worlds_root}`` conditionals on both, and no ``--world {world}``
+on the media run. Exit 0 writes results. Exit 1 is a refusal or an uncaught crash, and the
+descriptor maps that code to ``refused``. Exit 2 is an argparse usage error and is not listed,
+so it is a failure. This issue does not ask for a separate refusal code.
 """
 
 from __future__ import annotations
@@ -31,34 +32,37 @@ from packaging.specifiers import SpecifierSet
 from referencing import Registry, Resource
 
 from livingproof_evaluator_scenario.result import DISTRIBUTION, EVALUATOR_ID
-from test_media_run import IDENTITY, make_run
+from test_media_run import IDENTITY
 
 ROOT = Path(__file__).resolve().parents[1]
 DESCRIPTOR = ROOT / "livingproof-evaluator.json"
-SCHEMA = ROOT / "tests" / "fixtures" / "livingproof-evaluator-v1.11.0"
+SCHEMA = ROOT / "tests" / "fixtures" / "livingproof-evaluator-v1.13.0"
 RESULT_SCHEMA = ROOT / "tests" / "fixtures" / "livingproof-evaluator-v1.0.0"
 STOCK = ROOT / "tests" / "fixtures" / "run-43159586597" / "stock" / "manifest.json"
-WORLD = ROOT / "tests" / "fixtures" / "sim-1e020b2" / "world.json"
 README = ROOT / "README.md"
 GUIDE = ROOT / "docs" / "guide.md"
 INDEX = ROOT / "docs" / "index.md"
 VERIFICATION = ROOT / "docs" / "verification.md"
-PIN_COMMIT = "474dda56311fad6a03715fdba4cd957dc510d459"
-PIN_TAG = "v1.11.0"
+PIN_COMMIT = "109f25cbe83ad0f01f6f773737c10e7fb5092dec"
+PIN_TAG = "v1.13.0"
 DECLARATION = "Living-Proof-Labs/livingproof-evaluator-scenario@<vX.Y.Z>/livingproof-evaluator.json"
+SPECS_IF = {"if": "specs_root", "then": ["--specs-root", "{specs_root}"]}
+WORLDS_IF = {"if": "worlds_root", "then": ["--worlds-root", "{worlds_root}"]}
 TRIAL_ARGUMENTS = [
     "{evidence_manifest}",
     "--thresholds",
     "{thresholds}",
     "--out",
     "{result_dir}",
+    SPECS_IF,
+    WORLDS_IF,
 ]
 MEDIA_ARGUMENTS = [
     "{evidence_manifest}",
     "{media_dir}",
     "{result_dir}",
-    "--world",
-    "{world}",
+    SPECS_IF,
+    WORLDS_IF,
     "--identity",
     "{identity}",
 ]
@@ -225,7 +229,7 @@ def _assert_results(out: Path) -> None:
         _assert_result_document(_load(path))
 
 
-def test_the_shipped_descriptor_validates_against_the_v1_11_0_schema() -> None:
+def test_the_shipped_descriptor_validates_against_the_v1_13_0_schema() -> None:
     assert DESCRIPTOR.is_file()
     descriptor = _descriptor()
     assert _errors(descriptor) == []
@@ -234,7 +238,7 @@ def test_the_shipped_descriptor_validates_against_the_v1_11_0_schema() -> None:
     assert _errors(other_major)
 
 
-def test_the_schema_copies_are_livingproof_evaluator_v1_11_0() -> None:
+def test_the_schema_copies_are_livingproof_evaluator_v1_13_0() -> None:
     pin = _pin()
     assert pin["repository"] == "Living-Proof-Labs/livingproof-evaluator"
     assert pin["tag"] == PIN_TAG
@@ -256,7 +260,7 @@ def test_the_schema_copies_are_livingproof_evaluator_v1_11_0() -> None:
 
 
 @pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
-def test_the_schema_pin_matches_the_v1_11_0_release() -> None:
+def test_the_schema_pin_matches_the_v1_13_0_release() -> None:
     pin = _pin()
     ref = json.loads(
         fetch(f"https://api.github.com/repos/{pin['repository']}/git/refs/tags/{pin['tag']}")
@@ -306,6 +310,27 @@ def test_the_trial_run_does_not_name_a_world_or_parameters() -> None:
     assert "world" not in names
     assert "parameters" not in names
     assert "parameters" not in _tokens(descriptor)
+    assert "world" not in _tokens(descriptor)
+
+
+def test_the_descriptor_declares_the_optional_catalog_roots() -> None:
+    descriptor = _descriptor()
+    assert SPECS_IF in descriptor["arguments"]
+    assert WORLDS_IF in descriptor["arguments"]
+    assert SPECS_IF in descriptor["media"]["arguments"]
+    assert WORLDS_IF in descriptor["media"]["arguments"]
+    names = _tokens(descriptor)
+    assert "specs_root" in names and "worlds_root" in names
+    assert "specs_root" not in _tokens(
+        [item for item in descriptor["arguments"] if isinstance(item, str)]
+    )
+    assert "worlds_root" not in _tokens(
+        [item for item in descriptor["arguments"] if isinstance(item, str)]
+    )
+    flat = [item for item in descriptor["media"]["arguments"] if isinstance(item, str)]
+    assert "specs_root" not in _tokens(flat)
+    assert "worlds_root" not in _tokens(flat)
+    assert "world" not in _tokens(flat)
 
 
 def test_media_arguments_match_the_package_command() -> None:
@@ -352,7 +377,15 @@ def test_the_declared_trial_command_writes_a_schema_valid_result(tmp_path: Path)
 
 
 def test_the_declared_media_command_writes_a_schema_valid_result(tmp_path: Path) -> None:
-    manifest, media_dir = make_run(tmp_path, "clear")
+    from test_catalog_roots import _catalog, _corner_run
+
+    manifest, media_dir = _corner_run(tmp_path)
+    # The stored corner plan has no speed; a numeric one lets time_limit resolve
+    # so the result stays inside the v1.0.0 result schema this file pins.
+    recorded = _load(manifest)
+    recorded["plan"]["command_speed"] = 0.5
+    manifest.write_text(json.dumps(recorded), encoding="utf-8")
+    specs, worlds = _catalog(tmp_path)
     out = tmp_path / "out"
     descriptor = _descriptor()
     proc = _command(
@@ -362,7 +395,8 @@ def test_the_declared_media_command_writes_a_schema_valid_result(tmp_path: Path)
             "evidence_manifest": str(manifest),
             "media_dir": str(media_dir),
             "result_dir": str(out),
-            "world": str(WORLD),
+            "specs_root": str(specs),
+            "worlds_root": str(worlds),
             "identity": IDENTITY,
         },
     )

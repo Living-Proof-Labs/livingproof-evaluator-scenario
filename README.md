@@ -28,7 +28,7 @@ The evaluator identifies itself in the report with a one-colour Living Proof Lab
 
 `livingproof-evaluator.json` at the repository root is this package's implementation descriptor. A loader installs and runs the package from that file. The declaration is `Living-Proof-Labs/livingproof-evaluator-scenario@<vX.Y.Z>/livingproof-evaluator.json`.
 
-It is `livingproof-evaluator-implementation/1`, with `kind` `scenario` and `grading` `robot`, checked against livingproof-evaluator v1.11.0 (commit `474dda56311fad6a03715fdba4cd957dc510d459`). The trial command is the walk-hallway run: the evidence manifest, `--thresholds {thresholds}`, and `--out {result_dir}`. The file also declares `python -m livingproof_evaluator_scenario.media`. Exit 0 writes results. Exit 1 is a refusal or an uncaught crash, and the descriptor maps that code to `refused`. Exit 2 is an argparse usage error. The descriptor does not list it, so exit 2, and any other code it does not list, is a failure.
+It is `livingproof-evaluator-implementation/1`, with `kind` `scenario` and `grading` `robot`, checked against livingproof-evaluator v1.13.0 (commit `109f25cbe83ad0f01f6f773737c10e7fb5092dec`). The trial command is the evidence manifest, `--thresholds {thresholds}`, `--out {result_dir}`, and optional `--specs-root {specs_root}` and `--worlds-root {worlds_root}`. The file also declares `python -m livingproof_evaluator_scenario.media`, with the same two optional roots and no `--world {world}`. Exit 0 writes results. Exit 1 is a refusal or an uncaught crash, and the descriptor maps that code to `refused`. Exit 2 is an argparse usage error. The descriptor does not list it, so exit 2, and any other code it does not list, is a failure.
 
 ## Develop
 

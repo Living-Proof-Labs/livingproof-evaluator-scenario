@@ -118,6 +118,6 @@ own wrappers write for the same inputs.
 
 The repository root file `livingproof-evaluator.json` is the implementation descriptor a loader reads. The declaration is `Living-Proof-Labs/livingproof-evaluator-scenario@<vX.Y.Z>/livingproof-evaluator.json`.
 
-The trial entry is the command under Evaluate the stored fixture: the manifest, `--thresholds`, and `--out`. The descriptor names that output directory `{result_dir}` and the thresholds file `{thresholds}`. It also names the media command above. Optional timestamps stay at their defaults. The trial command sets `--completed-at` from `--started-at`, and the media command has `--started-at` only.
+The trial entry is the command under Evaluate the stored fixture: the manifest, `--thresholds`, `--out`, and the optional catalog roots `--specs-root` and `--worlds-root`. The descriptor names that output directory `{result_dir}`, the thresholds file `{thresholds}`, and the two roots `{specs_root}` and `{worlds_root}` as conditionals. It also names the media command with those same two roots, and no `--world {world}`. Optional timestamps stay at their defaults. The trial command sets `--completed-at` from `--started-at`, and the media command has `--started-at` only.
 
-Exit 0 writes results. Exit 1 is a refusal or an uncaught crash. Exit 2, from argparse, is not listed, so it is a failure. The check against livingproof-evaluator v1.11.0 is described in [Verification](verification.md).
+Exit 0 writes results. Exit 1 is a refusal or an uncaught crash. Exit 2, from argparse, is not listed, so it is a failure. The check against livingproof-evaluator v1.13.0 is described in [Verification](verification.md).
