@@ -380,6 +380,11 @@ def test_the_declared_media_command_writes_a_schema_valid_result(tmp_path: Path)
     from test_catalog_roots import _catalog, _corner_run
 
     manifest, media_dir = _corner_run(tmp_path)
+    # The stored corner plan has no speed; a numeric one lets time_limit resolve
+    # so the result stays inside the v1.0.0 result schema this file pins.
+    recorded = _load(manifest)
+    recorded["plan"]["command_speed"] = 0.5
+    manifest.write_text(json.dumps(recorded), encoding="utf-8")
     specs, worlds = _catalog(tmp_path)
     out = tmp_path / "out"
     descriptor = _descriptor()
