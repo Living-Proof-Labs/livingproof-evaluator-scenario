@@ -9,9 +9,9 @@ there records each file's sha256. A passing test can confirm detection of a
 failed capability; test success and robot capability verdicts are separate.
 
 `task test` also validates `livingproof-evaluator.json` against the
-livingproof-evaluator v1.11.0 implementation schema (commit
-`474dda56311fad6a03715fdba4cd957dc510d459`). Those schema files are byte copies
-under `tests/fixtures/livingproof-evaluator-v1.11.0/`, and `PROVENANCE.json`
+livingproof-evaluator v1.13.0 implementation schema (commit
+`109f25cbe83ad0f01f6f773737c10e7fb5092dec`). Those schema files are byte copies
+under `tests/fixtures/livingproof-evaluator-v1.13.0/`, and `PROVENANCE.json`
 there records each file's sha256. The pin is that tag and commit. A test runs
 the descriptor's trial command on the stored walk-hallway fixture and checks
 the result against the v1.0.0 result schema.
