@@ -87,6 +87,32 @@ def test_every_reports_action_pin_is_one_sha_and_tag():
     the_action_pin(pins)
 
 
+def readme_names(text: str, action: tuple[str, str], lock: dict) -> None:
+    """Fail unless the consumer README names the pinned Action and the lock's releases (#82).
+
+    A bump that leaves the README naming the old Action, verifier or reporter misleads the
+    next reader, so the README's every Action tag and SHA, and the verifier and reporter tags,
+    must be the pinned ones. A historical "From Reports Action vX" note is left alone.
+    """
+    sha, tag = action
+    text = " ".join(text.split())
+    shas = set(SHA.findall(text))
+    assert shas == {sha}, f"consumer README names Action SHAs {sorted(shas)}, not {sha}"
+    action_tags = set(re.findall(r"calls Reports Action (v\d+\.\d+\.\d+)", text))
+    action_tags |= set(re.findall(r"tests/smoke/g1` at (v\d+\.\d+\.\d+)", text))
+    assert action_tags == {tag}, f"consumer README names Action tags {sorted(action_tags)}"
+    for name, repo in (("verifier", "capability-verifier"), ("reporter", "capability-report")):
+        want = lock["releases"][name]["tag"]
+        found = set(re.findall(re.escape(repo) + r" (v\d+\.\d+\.\d+)", text))
+        assert found == {want}, f"consumer README names {repo} {sorted(found)}, not {want}"
+
+
+def test_the_consumer_readme_names_the_pinned_action_and_lock_releases():
+    lock = json.loads(the_lock().read_text(encoding="utf-8"))
+    text = (ROOT / "tests/consumer/README.md").read_text(encoding="utf-8")
+    readme_names(text, the_action_pin(action_pins()), lock)
+
+
 @pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
 def test_the_lock_matches_the_pinned_reports_action():
     lock = the_lock()
@@ -161,3 +187,33 @@ def test_a_lock_that_disagrees_with_the_action_fails(releases, verifier_tag):
 def test_pins_that_disagree_or_are_not_sha_and_tag_fail(pins):
     with pytest.raises(AssertionError):
         the_action_pin(pins)
+
+
+README_SHA = "a" * 40
+README_OK = (
+    f"Verify calls Reports Action v4.1.0 (`{README_SHA}`) with one caller declaration. "
+    "The definition and lock come from the Action's own `tests/smoke/g1` at v4.1.0. "
+    "The verifier (capability-verifier v4.2.0) and reporter (capability-report v3.26.0) "
+    "pins are the Action's. From Reports Action v4.0.0 a Scenario card appears."
+)
+
+
+def test_a_readme_naming_the_pinned_releases_passes():
+    readme_names(README_OK, (README_SHA, "v4.1.0"), _lock())
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (f"`{README_SHA}`", f"`{'b' * 40}`"),
+        ("Verify calls Reports Action v4.1.0", "Verify calls Reports Action v4.0.0"),
+        ("`tests/smoke/g1` at v4.1.0", "`tests/smoke/g1` at v4.0.0"),
+        ("capability-verifier v4.2.0", "capability-verifier v4.1.0"),
+        ("capability-report v3.26.0", "capability-report v3.25.0"),
+        ("capability-verifier v4.2.0", "capability-verifier"),
+    ],
+)
+def test_a_readme_naming_another_release_fails(old, new):
+    assert old in README_OK
+    with pytest.raises(AssertionError):
+        readme_names(README_OK.replace(old, new), (README_SHA, "v4.1.0"), _lock())
