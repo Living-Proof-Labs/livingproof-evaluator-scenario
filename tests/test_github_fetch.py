@@ -110,6 +110,7 @@ def test_the_token_is_never_sent_to_another_host():
         "test_guidelines_pins.py",
         "test_docs_brand_lock.py",
         "test_fall_pass_fixture_lock_network.py",
+        "test_consumer_lock_pins.py",
     ],
 )
 def test_each_network_test_fetches_through_the_shared_helper(name):
