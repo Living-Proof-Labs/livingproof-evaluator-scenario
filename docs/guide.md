@@ -78,7 +78,7 @@ MCAP file or a Gherkin feature. A neutral input format is not defined yet.
 
 ## Grading a run's media
 
-`python -m livingproof_evaluator_scenario.media MANIFEST MEDIA OUT --world WORLD --identity ID` reads
+`python -m livingproof_evaluator_scenario.media MANIFEST MEDIA OUT --specs-root SPECS --worlds-root WORLDS --identity ID` reads
 each trial's MCAP through its merged observation binding (`media.json` 2.1.0 lists both files) and
 writes one result per trial, with `media/thresholds.json`.
 
@@ -90,6 +90,29 @@ writes one result per trial, with `media/thresholds.json`.
   its `uri` is `ID` (a commit or an image digest) and its `sha256` is the digest of this package's
   source.
 - A recording or binding that is not the file `media.json` lists is refused, and nothing is written.
+
+## Grading a world-graded scenario: `--specs-root` and `--worlds-root`
+
+A scenario graded on its world, such as walk-corner, needs its parameter file and its world file. The
+run manifest's lock names them (the scenario `id@revision`, and the world's id, version and sha256)
+but does not hold them. Both commands take the two checkouts:
+
+- `--specs-root`: a robot-capability-specs checkout, the directory that holds `specs/`. The command
+  reads `specs/scenarios/<id>/parameters.json` for the scenario the lock names.
+- `--worlds-root`: a livingproof-worlds checkout, the directory that holds `worlds/`. The command
+  reads `worlds/<id>/<version>/world.json`, and the file's sha256 must equal the lock's.
+
+One function, `livingproof_evaluator_scenario.catalog.catalog_inputs`, reads the lock. It is the same
+lookup capability-verifier's `grading_inputs` makes, so the results match what capability-verifier's
+own wrappers write for the same inputs.
+
+- walk-hallway, and evidence that names no scenario, has no world. The roots are ignored, the vendored
+  hallway parameters apply, and the results are byte-identical to a run without roots.
+- Any other scenario needs both roots. A missing root, a root that is not a directory, a missing file,
+  a parameter file for another scenario, a lock with no world sha256, or a sha256 that differs from the
+  lock's prints `ERROR` and exits 1. Nothing is written.
+- On the media command, `--world WORLD` (a world file) still works for a run with no catalog. It
+  cannot be combined with the roots, and one of the two forms is required (otherwise exit 2).
 
 ## Implementation descriptor
 

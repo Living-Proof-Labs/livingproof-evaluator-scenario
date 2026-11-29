@@ -17,6 +17,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from livingproof_evaluator_scenario.catalog import catalog_inputs
 from livingproof_evaluator_scenario.compat import evidence_manifest_help
 from livingproof_evaluator_scenario.errors import EvaluationError
 from livingproof_evaluator_scenario.result import write_run
@@ -49,6 +50,24 @@ def main(argv: list[str] | None = None) -> int:
             "the limits those results cite. Example: evaluator-results/livingproof-scenario"
         ),
     )
+    parser.add_argument(
+        "--specs-root",
+        type=Path,
+        help=(
+            "A robot-capability-specs checkout (the directory that holds specs/). A scenario "
+            "graded on its world, such as walk-corner, reads its parameters.json from it. "
+            "The frozen straight-route scenario ignores it"
+        ),
+    )
+    parser.add_argument(
+        "--worlds-root",
+        type=Path,
+        help=(
+            "A livingproof-worlds checkout (the directory that holds worlds/). A scenario "
+            "graded on its world reads its world.json from it, and the file's sha256 must "
+            "match the manifest's lock. The frozen straight-route scenario ignores it"
+        ),
+    )
     parser.add_argument("--started-at", help="UTC timestamp, default the current minute")
     parser.add_argument("--completed-at", help="UTC timestamp, default the current minute")
     args = parser.parse_args(argv)
@@ -56,8 +75,16 @@ def main(argv: list[str] | None = None) -> int:
     completed = args.completed_at or started
     thresholds = json.loads(args.thresholds.read_text(encoding="utf-8"))
     try:
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+        world, parameters = catalog_inputs(manifest, args.specs_root, args.worlds_root)
         written = write_run(
-            args.manifest, thresholds, args.out, started_at=started, completed_at=completed
+            args.manifest,
+            thresholds,
+            args.out,
+            started_at=started,
+            completed_at=completed,
+            world=world,
+            parameters=parameters,
         )
     except EvaluationError as exc:
         print(str(exc), file=sys.stderr)

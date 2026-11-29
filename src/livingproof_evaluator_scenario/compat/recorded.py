@@ -146,3 +146,21 @@ def departure_text(via: str, time: float, seed_text: str) -> str:
 def outside_segment_text(observed: str, limit_text: str, seed_text: str) -> str:
     """Historical sentence when the exit line is crossed outside the segment."""
     return f"exit line crossed at |y| {observed} m > {limit_text} m, outside the exit{seed_text}"
+
+
+FROZEN_SCENARIO = "walk-hallway"
+# Frozen evidence that does not name a scenario is the frozen scenario's.
+FROZEN_EVIDENCE = {
+    "livingproof-hallway-evidence/1.0.0": "walk-hallway@0.1.0",
+    "livingproof-hallway-evidence/2.0.0": "walk-hallway@0.1.0",
+}
+
+
+def frozen_scenario_for(evidence_format: object) -> str | None:
+    """``id@revision`` of the scenario that frozen evidence format belongs to, else ``None``."""
+    return FROZEN_EVIDENCE.get(evidence_format) if isinstance(evidence_format, str) else None
+
+
+def is_frozen_scenario(name: str) -> bool:
+    """True for the frozen straight-route scenario, which has no world document."""
+    return name == FROZEN_SCENARIO
