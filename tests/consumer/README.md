@@ -1,7 +1,7 @@
 # Scenario-only smoke against the released Reports Action
 
-At the end of CI, Verify calls Reports Action v4.1.0
-(`a8d0b8bd9e654fa473c735ab234f8a67433df978`) with one caller declaration: the Scenario
+At the end of CI, Verify calls Reports Action v4.1.1
+(`6a34189cbf6d785e0cae376a39b91ea202b5feb6`) with one caller declaration: the Scenario
 evaluator at the exact commit under test. Then `smoke-proof` checks the result. The commit
 under test is the pull request head, or the merge-group or `main` commit.
 
@@ -14,10 +14,10 @@ robot's grade.
 ## Input
 
 The one-trial stock G1 definition and lock come from the Action's own `tests/smoke/g1` at
-v4.1.0. The lock's legacy `evaluators` entry is removed because the Action ignores it.
+v4.1.1. The lock's legacy `evaluators` entry is removed because the Action ignores it.
 Fixture definitions never run the evaluator loader, so this stage records one real pinned G1
-simulation. The robot, world, specs, runner, verifier (capability-verifier v4.2.0) and
-reporter (capability-report v3.26.0) pins are the Action's; `tests/test_consumer_lock_pins.py`
+simulation. The robot, world, specs, runner, verifier (capability-verifier v4.2.1) and
+reporter (capability-report v3.27.0) pins are the Action's; `tests/test_consumer_lock_pins.py`
 fails if the verifier or reporter drifts from the pinned Action's. From Reports Action v4.0.0
 a Scenario card appears only for a caller that declares the Scenario evaluator, which this
 smoke does, so the report still shows it. The workflow passes
