@@ -1,41 +1,86 @@
 # SPDX-License-Identifier: Apache-2.0
-name: Docs
+# Release-first manual (#63). Verify calls this for the version the release will tag
+# (the read-only semantic-release plan), so build.json and version.html name that
+# release, not a hatch-vcs development version. Verify's release job must match the
+# version and commit sealed here, and its deploy job publishes this exact tar only
+# after the release is published. Copied from livingproof-evaluator-run.
+name: Verify documentation artifact
 on:
-  pull_request:
-  workflow_run:
-    workflows: [Verify]
-    types: [completed]
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      source-commit:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      plan-run:
+        type: string
+        required: true
+      plan-attempt:
+        type: string
+        required: true
+    outputs:
+      pages-commit:
+        value: ${{ jobs.build.outputs.pages-commit }}
+      pages-version:
+        value: ${{ jobs.build.outputs.pages-version }}
+      pages-run:
+        value: ${{ jobs.build.outputs.pages-run }}
+      pages-attempt:
+        value: ${{ jobs.build.outputs.pages-attempt }}
+      pages-name:
+        value: ${{ jobs.build.outputs.pages-name }}
+      pages-tar-sha256:
+        value: ${{ jobs.build.outputs.pages-tar-sha256 }}
+      pages-id:
+        value: ${{ jobs.build.outputs.pages-id }}
+      pages-digest:
+        value: ${{ jobs.build.outputs.pages-digest }}
 permissions:
   contents: read
-concurrency:
-  group: docs-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
 jobs:
   build:
     # No published development image yet; same hosted fallback as Verify.
-    # Deploy and the reports steps wait for a successful Verify push to main, so
-    # the smoke artifact for this exact commit already exists (the G1 pattern).
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.head_sha == github.sha)
+    # actions: read lets a Pages retry download the smoke report of the
+    # successful Verify push for this commit.
     permissions:
       contents: read
       actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      pages-commit: ${{ steps.package.outputs.commit }}
+      pages-version: ${{ steps.package.outputs.version }}
+      pages-run: ${{ steps.package.outputs.run }}
+      pages-attempt: ${{ steps.package.outputs.attempt }}
+      pages-name: ${{ steps.package.outputs.name }}
+      pages-tar-sha256: ${{ steps.package.outputs.sha256 }}
+      pages-id: ${{ steps.pages-artifact.outputs.artifact-id }}
+      pages-digest: ${{ steps.pages-artifact.outputs.artifact-digest }}
+    env:
+      SOURCE_SHA: ${{ inputs.source-commit }}
+      MANUAL_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
-          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Bind the read-only release plan to the exact checkout and attempt
+        env:
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PLAN_RUN: ${{ inputs.plan-run }}
+          PLAN_ATTEMPT: ${{ inputs.plan-attempt }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$SOURCE_SHA" = "$EVENT_SHA"
+          test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
+          test "$PLAN_RUN" = "$GITHUB_RUN_ID"
+          test "$PLAN_ATTEMPT" = "$GITHUB_RUN_ATTEMPT"
+          test -n "$MANUAL_VERSION"
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           python-version: '3.12'
@@ -43,37 +88,49 @@ jobs:
         with:
           version: '3.54.0'
       - run: task setup
+      # The release tag does not exist yet, so hatch-vcs would report a development
+      # version. A release installs the package as exactly the release version. A
+      # preview uses <base>.dev<run number>, because the shared PEP 440 preview
+      # version overflows uv's version parser. tools/docs/build.py refuses a build
+      # whose installed version differs from this.
+      - name: Choose the package version the manual is built for
+        run: |
+          set -euo pipefail
+          if [[ "$MANUAL_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            package="$MANUAL_VERSION"
+          else
+            package="${MANUAL_VERSION%%-*}.dev${GITHUB_RUN_NUMBER}"
+          fi
+          echo "MANUAL_PACKAGE_VERSION=$package" >> "$GITHUB_ENV"
+      # Dependencies are already installed by task setup; rebuild only this package.
+      - name: Install the package as the planned release version
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: ${{ env.MANUAL_PACKAGE_VERSION }}
+        run: uv sync --locked --no-python-downloads --reinstall-package livingproof-evaluator-scenario
       - run: task docs:setup
       - run: task docs:build
       - run: task docs:verify
       # A published manual includes the reports of the Verify run for this commit.
-      # The run is chosen by a script that refuses any run that is not that
-      # commit's successful push to main. Page checks run first because the
+      # Push and same-repository PR runs read this run's own smoke artifact; a Pages
+      # retry (workflow_dispatch) chooses the commit's successful push to main by a
+      # script that refuses any other run. Page checks run first because the
       # reporter's pages carry their own markup and stylesheet.
       - name: Choose the Verify run that wrote the reports
         id: report-run
-        if: >-
-          (github.event_name == 'workflow_run' &&
-           github.event.workflow_run.conclusion == 'success' &&
-           github.event.workflow_run.event == 'push' &&
-           github.event.workflow_run.head_branch == 'main' &&
-           github.event.workflow_run.head_repository.full_name == github.repository &&
-           github.event.workflow_run.head_sha == github.sha) ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: github.event_name == 'workflow_dispatch'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          EVENT_RUN: ${{ github.event.workflow_run.id }}
-          PUBLISH_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          EVENT_RUN: ''
+          PUBLISH_COMMIT: ${{ inputs.source-commit }}
         run: python3 tools/docs/reports_section.py select-run
       - name: Download the Scenario smoke report
-        if: >-
-          (github.event_name == 'workflow_run' &&
-           github.event.workflow_run.conclusion == 'success' &&
-           github.event.workflow_run.event == 'push' &&
-           github.event.workflow_run.head_branch == 'main' &&
-           github.event.workflow_run.head_repository.full_name == github.repository &&
-           github.event.workflow_run.head_sha == github.sha) ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: (github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: scenario-smoke-report
+          path: artifacts/smoke-report
+      - name: Download the Scenario smoke report from the Verify push
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: scenario-smoke-report
@@ -81,89 +138,159 @@ jobs:
           run-id: ${{ steps.report-run.outputs.id }}
           github-token: ${{ github.token }}
       - name: Place the thresholds the report cites under media
-        if: >-
-          (github.event_name == 'workflow_run' &&
-           github.event.workflow_run.conclusion == 'success' &&
-           github.event.workflow_run.event == 'push' &&
-           github.event.workflow_run.head_branch == 'main' &&
-           github.event.workflow_run.head_repository.full_name == github.repository &&
-           github.event.workflow_run.head_sha == github.sha) ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
         run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
       - name: Build the reports section
         id: reports
-        if: >-
-          (github.event_name == 'workflow_run' &&
-           github.event.workflow_run.conclusion == 'success' &&
-           github.event.workflow_run.event == 'push' &&
-           github.event.workflow_run.head_branch == 'main' &&
-           github.event.workflow_run.head_repository.full_name == github.repository &&
-           github.event.workflow_run.head_sha == github.sha) ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
         uses: Living-Proof-Labs/verification-reports-action/site@70f11c7d6b6c64017fc9c2e6389e16f9c63dc967 # v3.13.2
         with:
           runs-dir: artifacts/smoke-report
           output-dir: artifacts/reports-site/reports
-          evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ github.event.workflow_run.head_sha || github.sha }}/livingproof-evaluator.json
+          evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ inputs.source-commit }}/livingproof-evaluator.json
           site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
           upload-artifact: 'false'
       - name: Add the reports section to the checked manual
-        if: >-
-          (github.event_name == 'workflow_run' &&
-           github.event.workflow_run.conclusion == 'success' &&
-           github.event.workflow_run.event == 'push' &&
-           github.event.workflow_run.head_branch == 'main' &&
-           github.event.workflow_run.head_repository.full_name == github.repository &&
-           github.event.workflow_run.head_sha == github.sha) ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
         env:
           REPORTS_DIR: ${{ steps.reports.outputs.reports-dir }}
         run: python3 tools/docs/reports_section.py add-reports artifacts/site
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: docs-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
+          name: docs-${{ inputs.source-commit }}-${{ github.run_attempt }}
           path: artifacts/site
           retention-days: 14
           if-no-files-found: error
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
-        if: >-
-          (github.event_name == 'workflow_run' &&
-           github.event.workflow_run.conclusion == 'success' &&
-           github.event.workflow_run.event == 'push' &&
-           github.event.workflow_run.head_branch == 'main' &&
-           github.event.workflow_run.head_repository.full_name == github.repository &&
-           github.event.workflow_run.head_sha == github.sha) ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-        with:
-          path: artifacts/site
-  deploy:
-    needs: build
-    if: >-
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.head_sha == github.sha) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Reject stale main builds
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Package Pages from the verified source
+        id: package
         run: |
           set -euo pipefail
-          current_main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-          if [[ "$current_main" != "$GITHUB_SHA" ]]; then
-            echo "Refusing stale deployment: candidate $GITHUB_SHA, current main $current_main" >&2
-            exit 1
-          fi
-      - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+          python3 - <<'PY'
+          import json, os
+          with open('artifacts/site/build.json') as f:
+              identity = json.load(f)
+          expected = {
+              'source_commit': os.environ['SOURCE_SHA'],
+              'source_dirty': False,
+              'version': os.environ['MANUAL_VERSION'],
+              'run_id': os.environ['GITHUB_RUN_ID'],
+              'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
+          }
+          if any(identity.get(key) != value for key, value in expected.items()) or identity['source_dirty'] is not False:
+              raise SystemExit('Pages build does not match the exact source, version, run and attempt')
+          PY
+          tar --dereference --hard-dereference -C artifacts/site -cf "$RUNNER_TEMP/artifact.tar" .
+          digest=$(sha256sum "$RUNNER_TEMP/artifact.tar")
+          {
+            printf 'attempt=%s\nname=github-pages-%s\n' "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ATTEMPT"
+            printf 'commit=%s\nversion=%s\nrun=%s\n' "$SOURCE_SHA" "$MANUAL_VERSION" "$GITHUB_RUN_ID"
+            printf 'sha256=%s\n' "${digest%% *}"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: pages-artifact
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+  verify-pages-artifact:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for the unique Pages artifact in this run
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.pages-id }}
+          ARTIFACT_NAME: ${{ needs.build.outputs.pages-name }}
+          ARTIFACT_DIGEST: ${{ needs.build.outputs.pages-digest }}
+          PRODUCER_ATTEMPT: ${{ needs.build.outputs.pages-attempt }}
+          SOURCE_SHA: ${{ inputs.source-commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, time, urllib.error, urllib.parse, urllib.request
+
+          artifact_id = os.environ['ARTIFACT_ID']
+          name = os.environ['ARTIFACT_NAME']
+          digest = os.environ['ARTIFACT_DIGEST']
+          attempt = os.environ['PRODUCER_ATTEMPT']
+          source = os.environ['SOURCE_SHA']
+          run_id = int(os.environ['GITHUB_RUN_ID'])
+          if (not re.fullmatch(r'[1-9]\d*', artifact_id)
+                  or not re.fullmatch(r'[1-9]\d*', attempt)
+                  or int(attempt) > int(os.environ['GITHUB_RUN_ATTEMPT'])
+                  or name != f'github-pages-{attempt}'
+                  or not re.fullmatch(r'[0-9a-f]{64}', digest)
+                  or not re.fullmatch(r'[0-9a-f]{40}', source)):
+              raise SystemExit('Invalid Pages producer identity')
+          query = urllib.parse.urlencode({'name': name, 'per_page': 100})
+          repo = os.environ['GITHUB_REPOSITORY']
+          url = f'https://api.github.com/repos/{repo}/actions/runs/{run_id}/artifacts?{query}'
+          request = urllib.request.Request(url, headers={
+              'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+              'Accept': 'application/vnd.github+json',
+          })
+          for delay in (0, 1, 2, 4, 8, 15):
+              time.sleep(delay)
+              try:
+                  with urllib.request.urlopen(request, timeout=15) as response:
+                      result = json.load(response)
+              except urllib.error.HTTPError as exc:
+                  if exc.code in {404, 429, 500, 502, 503, 504}:
+                      continue
+                  raise
+              if result['total_count'] == 0 and result['artifacts'] == []:
+                  continue
+              if result['total_count'] != 1 or len(result['artifacts']) != 1:
+                  raise SystemExit('Expected exactly one Pages artifact with the producer name')
+              artifact = result['artifacts'][0]
+              workflow = artifact.get('workflow_run') or {}
+              if (artifact.get('id') != int(artifact_id) or artifact.get('name') != name
+                      or artifact.get('digest') != f'sha256:{digest}'
+                      or artifact.get('expired') is not False or not artifact.get('size_in_bytes')
+                      or workflow.get('id') != run_id or workflow.get('head_sha') != source):
+                  raise SystemExit('Pages artifact metadata does not match its producer')
+              print(f'Validated {name} (artifact {artifact_id}) from attempt {attempt} of run {run_id}')
+              break
+          else:
+              raise SystemExit('The Pages artifact did not become visible in this run')
+          PY
+      # No API token input: this uses the workflow artifact backend, like deploy-pages.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.build.outputs.pages-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/pages-readback
+      - name: Verify the exact deployment tar and source identity
+        env:
+          EXPECTED_DIGEST: ${{ needs.build.outputs.pages-tar-sha256 }}
+          PRODUCER_ATTEMPT: ${{ needs.build.outputs.pages-attempt }}
+          MANUAL_VERSION: ${{ inputs.version }}
+          SOURCE_SHA: ${{ inputs.source-commit }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, tarfile
+
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pages-readback' / 'artifact.tar'
+          with path.open('rb') as f:
+              if hashlib.file_digest(f, 'sha256').hexdigest() != os.environ['EXPECTED_DIGEST']:
+                  raise SystemExit('Downloaded Pages tar differs from producer')
+          with tarfile.open(path) as tar:
+              member = tar.getmember('./build.json')
+              if not member.isfile():
+                  raise SystemExit('Pages build identity is not a regular file')
+              with tar.extractfile(member) as f:
+                  metadata = json.load(f)
+          expected = {
+              'source_commit': os.environ['SOURCE_SHA'],
+              'source_dirty': False,
+              'version': os.environ['MANUAL_VERSION'],
+              'run_id': os.environ['GITHUB_RUN_ID'],
+              'run_attempt': os.environ['PRODUCER_ATTEMPT'],
+          }
+          if any(metadata.get(key) != value for key, value in expected.items()) or metadata['source_dirty'] is not False:
+              raise SystemExit('Downloaded Pages tar identifies the wrong source, version, run or attempt')
+          print(f"Verified Pages tar {metadata['version']} for exact source {metadata['source_commit']}")
+          PY

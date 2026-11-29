@@ -256,40 +256,29 @@ def test_reports_url_is_the_manual_site_url_plus_reports():
     assert REPORTS_URL == site_url.rstrip("/") + "/reports/"
 
 
-def test_docs_deploys_after_successful_verify_on_main_not_on_a_bare_push():
-    assert "workflows: [Verify]" in DOCS
-    assert "types: [completed]" in DOCS
-    assert "branches: [main]" in DOCS
-    assert re.search(r"^  push:", DOCS, flags=re.MULTILINE) is None
-    deploy = re.sub(r"\s+", " ", job(DOCS, "deploy"))
-    for token in (
-        "github.event_name == 'workflow_run'",
-        "github.event.workflow_run.conclusion == 'success'",
-        "github.event.workflow_run.event == 'push'",
-        "github.event.workflow_run.head_branch == 'main'",
-        "github.event.workflow_run.head_repository.full_name == github.repository",
-        "github.event.workflow_run.head_sha == github.sha",
-        "github.event_name == 'workflow_dispatch'",
-        "github.ref == 'refs/heads/main'",
-    ):
-        assert token in deploy, token
-    # A bare push must not be enough to deploy, or the smoke artifact is missing.
-    assert "github.event_name != 'pull_request'" not in job(DOCS, "deploy")
-    assert "github.event_name == 'push'" not in job(DOCS, "deploy")
-
-
-def test_docs_build_reads_actions_only_to_download_the_chosen_verify_run():
-    build = job(DOCS, "build")
-    assert "contents: read" in build
-    assert "actions: read" in build
-    assert "pages: write" not in build
-    assert "Choose the Verify run that wrote the reports" in build
-    assert "python3 tools/docs/reports_section.py select-run" in build
-    assert "EVENT_RUN: ${{ github.event.workflow_run.id }}" in build
-    assert "PUBLISH_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}" in build
-    assert "name: scenario-smoke-report" in build
-    assert "run-id: ${{ steps.report-run.outputs.id }}" in build
-    assert "github-token: ${{ github.token }}" in build
+def test_published_manual_waits_for_the_smoke_and_looks_up_a_retry():
+    # Release-first (#63): Verify builds the manual after the smoke, then releases and
+    # deploys it. Docs no longer runs on its own after a Verify workflow_run.
+    assert "github.event.workflow_run" not in DOCS
+    assert "workflows: [Verify]" not in DOCS
+    manual = job(VERIFY, "manual")
+    assert "needs: [version, smoke-proof]" in manual
+    assert "needs.smoke-proof.result == 'success'" in manual
+    assert "github.event_name == 'workflow_dispatch'" in manual
+    assert "github.event_name == 'pull_request'" in manual
+    # A failed smoke on push must not publish a manual without reports.
+    assert "always()" in manual
+    docs_build = job(DOCS, "build")
+    assert "Choose the Verify run that wrote the reports" in docs_build
+    assert "python3 tools/docs/reports_section.py select-run" in docs_build
+    assert "if: github.event_name == 'workflow_dispatch'" in docs_build
+    assert "PUBLISH_COMMIT: ${{ inputs.source-commit }}" in docs_build
+    assert "run-id: ${{ steps.report-run.outputs.id }}" in docs_build
+    assert "github-token: ${{ github.token }}" in docs_build
+    assert "name: scenario-smoke-report" in docs_build
+    assert "contents: read" in docs_build
+    assert "actions: read" in docs_build
+    assert "pages: write" not in docs_build
 
 
 def test_the_site_step_keeps_history_and_lands_outside_the_wiped_site_directory():
@@ -298,8 +287,8 @@ def test_the_site_step_keeps_history_and_lands_outside_the_wiped_site_directory(
     assert "task docs:verify" in build
     verify_at = build.index("task docs:verify")
     add_at = build.index("python3 tools/docs/reports_section.py add-reports artifacts/site")
-    upload_at = build.index("actions/upload-pages-artifact@")
-    assert verify_at < add_at < upload_at
+    package_at = build.index("Package Pages from the verified source")
+    assert verify_at < add_at < package_at
     match = re.search(
         rf"uses: {re.escape(ACTION_REPO)}/site@([0-9a-f]{{40}}) # (v\d+\.\d+\.\d+)",
         build,

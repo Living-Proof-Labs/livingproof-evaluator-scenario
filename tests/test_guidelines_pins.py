@@ -39,6 +39,22 @@ SHARED_RELEASE_OUTPUTS = {
     "commit",
     "release-url",
 }
+# The release-first manual (#63) plans its version with the read-only candidate workflow.
+SHARED_CANDIDATE_INPUTS = {"replay-tag"}
+SHARED_CANDIDATE_OUTPUTS = {
+    "semver-version",
+    "pep440-version",
+    "debian-version",
+    "version",
+    "git-tag",
+    "commit",
+    "run-id",
+    "run-attempt",
+}
+SHARED_INTERFACES = {
+    "semantic-release.yml": (SHARED_RELEASE_INPUTS, SHARED_RELEASE_OUTPUTS, "write"),
+    "semantic-release-candidate.yml": (SHARED_CANDIDATE_INPUTS, SHARED_CANDIDATE_OUTPUTS, "read"),
+}
 
 
 def _root() -> Path:
@@ -136,7 +152,7 @@ def test_mismatched_pins_are_reported():
     text = workflow_path().read_text()
     mutated = USES.sub(lambda m: m.group(0).replace(m.group("ref"), "v2.2.0", 1), text, count=1)
     preset = {"extends": [f"github>{REPO}:renovate-preset#v9.2.0"]}
-    assert len(pinned_versions(mutated, preset)) == 2
+    assert len(pinned_versions(mutated, preset)) > 1
 
 
 @pytest.mark.skipif(
@@ -147,13 +163,15 @@ def test_release_call_uses_only_the_shared_interface():
     text = path.read_text()
     calls = guideline_calls(text)
     assert calls, "expected a job that uses the shared semantic-release workflow"
+    assert "semantic-release.yml" in {match.group("file") for match in calls.values()}
     for name, match in calls.items():
-        assert match.group("file") == "semantic-release.yml"
+        assert match.group("file") in SHARED_INTERFACES, match.group("file")
+        inputs, outputs, contents = SHARED_INTERFACES[match.group("file")]
         block = _job_block(text, name)
-        assert set(_mapping(block, "with")) <= SHARED_RELEASE_INPUTS
-        assert _mapping(block, "permissions").get("contents") == "write"
+        assert set(_mapping(block, "with")) <= inputs
+        assert _mapping(block, "permissions").get("contents") == contents
         used = set(re.findall(rf"needs\.{re.escape(name)}\.outputs\.([\w-]+)", text))
-        assert used <= SHARED_RELEASE_OUTPUTS, sorted(used - SHARED_RELEASE_OUTPUTS)
+        assert used <= outputs, sorted(used - outputs)
 
 
 @pytest.mark.skipif(
@@ -178,12 +196,15 @@ def test_an_unknown_release_output_is_reported():
     workflow_path() is None, reason="this repository has no guidelines workflow call"
 )
 def test_recorded_interface_matches_the_pinned_shared_workflow():
-    refs = {match.group("ref") for match in guideline_calls().values()}
+    calls = guideline_calls()
+    refs = {match.group("ref") for match in calls.values()}
     (ref,) = refs
-    url = f"https://raw.githubusercontent.com/{REPO}/{ref}/.github/workflows/semantic-release.yml"
-    shared = fetch(url).decode()
-    assert _workflow_call_keys(shared, "inputs") == SHARED_RELEASE_INPUTS
-    assert _workflow_call_keys(shared, "outputs") == SHARED_RELEASE_OUTPUTS
+    for file in {match.group("file") for match in calls.values()}:
+        inputs, outputs, _ = SHARED_INTERFACES[file]
+        url = f"https://raw.githubusercontent.com/{REPO}/{ref}/.github/workflows/{file}"
+        shared = fetch(url).decode()
+        assert _workflow_call_keys(shared, "inputs") == inputs, file
+        assert _workflow_call_keys(shared, "outputs") == outputs, file
 
 
 def test_ci_runs_the_network_checks():

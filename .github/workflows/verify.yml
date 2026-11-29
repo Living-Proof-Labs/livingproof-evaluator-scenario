@@ -12,13 +12,21 @@ on:
     types: [checks_requested]
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing published stable release tag (vX.Y.Z) for a current-main Pages retry
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: verify-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  # Main runs release and deploy the manual, so only pull requests cancel.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   verify:
+    if: github.event_name != 'workflow_dispatch'
     permissions:
       contents: read
       checks: write
@@ -96,6 +104,38 @@ jobs:
           echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$ACTIONLINT_ARCHIVE" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$ACTIONLINT_ARCHIVE" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+  version:
+    permissions:
+      contents: read
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.10.6
+    with:
+      replay-tag: ${{ inputs.release_tag || '' }}
+  manual:
+    # Release-first manual (#63), the livingproof-evaluator-run pattern: the manual is
+    # built for the version the release will tag, the release must match it, and only
+    # then is it deployed. Wait for the smoke on push and same-repository PRs so the
+    # Pages tar includes its report. workflow_dispatch and fork PRs skip the smoke; the
+    # job still runs, and the docs build looks up the main push run on a retry.
+    needs: [version, smoke-proof]
+    if: >-
+      always() &&
+      needs.version.result == 'success' &&
+      (needs.smoke-proof.result == 'success' ||
+       (needs.smoke-proof.result == 'skipped' &&
+        (github.event_name == 'workflow_dispatch' ||
+         github.event_name == 'pull_request'))) &&
+      ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+       (github.ref == 'refs/heads/main' &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch')))
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/docs.yml
+    with:
+      source-commit: ${{ needs.version.outputs.commit }}
+      version: ${{ needs.version.outputs.semver-version }}
+      plan-run: ${{ needs.version.outputs.run-id }}
+      plan-attempt: ${{ needs.version.outputs.run-attempt }}
   smoke:
     name: Released Reports Action / Scenario only
     needs: verify
@@ -150,7 +190,7 @@ jobs:
           {
             echo "### Scenario report"
             echo "Open \`report.html\` from the \`scenario-smoke-report\` artifact (30 days): ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}#artifacts"
-            echo "It is the released Reports Action's report for the one-trial G1 smoke, evaluated by this commit. A robot FAIL in it is expected and is not this check's result. After Verify succeeds on main, the Docs workflow publishes this report at the manual's /reports/ page."
+            echo "It is the released Reports Action's report for the one-trial G1 smoke, evaluated by this commit. A robot FAIL in it is expected and is not this check's result. When Verify releases this commit on main, the deployed manual publishes this report at its /reports/ page."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Require this commit's successful Scenario result
         env:
@@ -169,9 +209,9 @@ jobs:
 
   reports-site:
     name: Reports section
-    # Builds the section a main Docs deploy publishes, from this run's own smoke
+    # Builds the section a released manual publishes, from this run's own smoke
     # artifact, so a report that cannot be published fails here and not at deploy.
-    # History is restored only when Docs deploys the manual.
+    # History is restored only when the manual job packages the manual for Pages.
     needs: smoke-proof
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -201,13 +241,13 @@ jobs:
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, smoke, smoke-proof, reports-site]
+    needs: [verify, version, manual, smoke, smoke-proof, reports-site]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{}'
+      ALLOWED_SKIPS: '{"workflow_dispatch": ["verify", "smoke", "smoke-proof", "reports-site"], "merge_group": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
@@ -234,11 +274,165 @@ jobs:
           print("All verification jobs passed: " + ", ".join(sorted(needs)))
           PYTHON
   release:
-    # semantic-release.yml (pinned below) analyzes conventional commits, then tags
-    # v${version} and publishes a GitHub release. It does not write a version
-    # into pyproject.toml. hatch-vcs reads that v* tag when the package is built.
-    needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [verify, version, manual]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.version.outputs.version != '' &&
+      needs.version.outputs.git-tag == format('v{0}', needs.version.outputs.version) &&
+      needs.version.outputs.version == needs.manual.outputs.pages-version &&
+      needs.manual.outputs.pages-commit == github.sha &&
+      needs.manual.outputs.pages-run == github.run_id &&
+      needs.manual.outputs.pages-attempt == github.run_attempt &&
+      needs.manual.outputs.pages-name != '' &&
+      needs.manual.outputs.pages-tar-sha256 != ''
     permissions:
       contents: write
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.10.6
+    with:
+      expected-version: ${{ needs.manual.outputs.pages-version }}
+      expected-commit: ${{ needs.manual.outputs.pages-commit }}
+  deploy:
+    needs: [manual, release]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.manual.result == 'success' &&
+      needs.manual.outputs.pages-commit == github.sha &&
+      needs.manual.outputs.pages-run == github.run_id &&
+      needs.manual.outputs.pages-name != '' &&
+      needs.manual.outputs.pages-tar-sha256 != '' &&
+      ((github.event_name == 'push' && needs.release.result == 'success' &&
+        needs.release.outputs.published == 'true' &&
+        needs.release.outputs.version == needs.manual.outputs.pages-version &&
+        needs.release.outputs.commit == needs.manual.outputs.pages-commit) ||
+       (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' &&
+        needs.release.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      SOURCE_SHA: ${{ needs.manual.outputs.pages-commit }}
+      MANUAL_VERSION: ${{ needs.manual.outputs.pages-version }}
+      RELEASE_TAG: ${{ needs.release.outputs.git-tag || inputs.release_tag }}
+      PRODUCER_ATTEMPT: ${{ needs.manual.outputs.pages-attempt }}
+      ARTIFACT_NAME: ${{ needs.manual.outputs.pages-name }}
+    steps:
+      - name: Require a published stable release at current main inside the deployment lock
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$SOURCE_SHA" = "$GITHUB_SHA"
+          [[ "$MANUAL_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "$RELEASE_TAG" = "v$MANUAL_VERSION"
+          [[ "$PRODUCER_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$PRODUCER_ATTEMPT" -le "$GITHUB_RUN_ATTEMPT"
+          test "$ARTIFACT_NAME" = "github-pages-$PRODUCER_ATTEMPT"
+          export GIT_TERMINAL_PROMPT=0
+          remote="https://github.com/${GITHUB_REPOSITORY}.git"
+          ref="refs/tags/$RELEASE_TAG"
+          tags=$(timeout 30s git -c credential.helper= ls-remote --exit-code "$remote" "$ref" "$ref^{}")
+          mapfile -t refs <<< "$tags"
+          if [[ ${#refs[@]} == 2 ]]; then
+            [[ "${refs[0]%$'\t'*}" =~ ^[0-9a-f]{40}$ ]]
+            test "${refs[0]#*$'\t'}" = "$ref"
+            test "${refs[1]}" = "$SOURCE_SHA"$'\t'"$ref^{}"
+          else
+            test "${#refs[@]}" = 1
+            test "${refs[0]}" = "$SOURCE_SHA"$'\t'"$ref"
+          fi
+          # Inlined from scripts/read-release.sh: this job has no contents permission.
+          mkdir -p scripts
+          cat > scripts/read-release.sh <<'READ_RELEASE_SH'
+          #!/usr/bin/env bash
+          # Read one published stable GitHub release for the deploy lock.
+          # xtrace stays off so GH_TOKEN is never echoed.
+          set +x
+          set -euo pipefail
+
+          : "${GH_TOKEN:?}"
+          : "${GITHUB_REPOSITORY:?}"
+          : "${RELEASE_TAG:?}"
+
+          hdr=$(mktemp)
+          body=$(mktemp)
+          trap 'rm -f "$hdr" "$body"' EXIT
+
+          rate_remaining() {
+            local value=""
+            if [[ -f "$hdr" ]]; then
+              value=$(
+                grep -i '^x-ratelimit-remaining:' "$hdr" 2>/dev/null |
+                  tail -n 1 |
+                  cut -d: -f2- |
+                  tr -d '[:space:]' || true
+              )
+            fi
+            if [[ -z "$value" ]]; then
+              printf 'unknown'
+            else
+              printf '%s' "$value"
+            fi
+          }
+
+          fail() {
+            printf 'release read failed: HTTP %s, x-ratelimit-remaining=%s\n' "$1" "$(rate_remaining)"
+            exit 1
+          }
+
+          attempt=1
+          while [[ "$attempt" -le 3 ]]; do
+            curl_exit=0
+            status=$(curl -sS --max-time 20 -D "$hdr" -o "$body" -w '%{http_code}' \
+              -H 'Accept: application/vnd.github+json' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H 'X-GitHub-Api-Version: 2022-11-28' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG") || curl_exit=$?
+            if [[ "$curl_exit" -ne 0 || -z "$status" || "$status" == "000" ]]; then
+              status=000
+              kind=000
+            elif [[ "$status" =~ ^5[0-9][0-9]$ ]]; then
+              kind=5xx
+            else
+              kind="$status"
+            fi
+            case "$kind" in
+              200)
+                if jq -e --arg tag "$RELEASE_TAG" '
+                  .tag_name == $tag and .draft == false and .prerelease == false and
+                  (.published_at | type == "string" and length > 0)
+                ' "$body" >/dev/null; then
+                  exit 0
+                fi
+                fail "$status"
+                ;;
+              000|403|429|5xx)
+                if [[ "$attempt" -lt 3 ]]; then
+                  sleep 5
+                  attempt=$((attempt + 1))
+                  continue
+                fi
+                fail "$status"
+                ;;
+              *)
+                fail "$status"
+                ;;
+            esac
+          done
+          fail "${status:-000}"
+          READ_RELEASE_SH
+          bash scripts/read-release.sh
+          current=$(timeout 30s git -c credential.helper= ls-remote --exit-code "$remote" refs/heads/main)
+          test "$current" = "$SOURCE_SHA"$'\t'refs/heads/main
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        id: deployment
+        with:
+          artifact_name: ${{ needs.manual.outputs.pages-name }}
