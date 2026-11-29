@@ -24,7 +24,7 @@ import pytest
 
 from livingproof_evaluator_scenario import __main__ as trial_cli
 from livingproof_evaluator_scenario import media
-from livingproof_evaluator_scenario.catalog import catalog_inputs
+from livingproof_evaluator_scenario.catalog import catalog_inputs, scenario_identity
 from livingproof_evaluator_scenario.errors import EvaluationError
 from livingproof_evaluator_scenario.result import write_run
 from test_media_corner import _recording
@@ -259,8 +259,35 @@ def test_a_manifest_with_no_world_block_is_refused(tmp_path) -> None:
 
 def test_a_file_that_is_not_json_is_refused(tmp_path) -> None:
     specs, worlds = _catalog(tmp_path, parameters=b"{")
-    with pytest.raises(EvaluationError, match="parameters.json"):
+    with pytest.raises(EvaluationError, match="is not JSON"):
         catalog_inputs(_manifest(), specs, worlds)
+    specs, worlds = _catalog(tmp_path / "world", world=b"{")
+    with pytest.raises(EvaluationError, match="is not JSON"):
+        catalog_inputs(_manifest(), specs, worlds)
+
+
+def test_a_file_that_is_not_a_json_object_is_refused(tmp_path) -> None:
+    specs, worlds = _catalog(tmp_path, parameters=b"[]")
+    with pytest.raises(EvaluationError, match="is not a JSON object"):
+        catalog_inputs(_manifest(), specs, worlds)
+    specs, worlds = _catalog(tmp_path / "world", world=b"null")
+    with pytest.raises(EvaluationError, match="is not a JSON object"):
+        catalog_inputs(_manifest(), specs, worlds)
+
+
+def test_catalog_inputs_match_the_reference_on_both_corner_fixtures(tmp_path) -> None:
+    specs, worlds = _catalog(tmp_path)
+    for name in ("g1-stock", "go1-playground"):
+        manifest = _manifest(CORNER / name / "manifest.json")
+        assert catalog_inputs(manifest, specs, worlds) == reference_grading_inputs(
+            manifest, specs, worlds
+        ), name
+
+
+def test_frozen_evidence_format_names_the_frozen_scenario() -> None:
+    assert scenario_identity({"format": EVIDENCE + "/2.0.0"}) == (FROZEN, "0.1.0")
+    assert scenario_identity({"format": EVIDENCE + "/1.0.0"}) == (FROZEN, "0.1.0")
+    assert scenario_identity({}) is None
 
 
 # --- the trial CLI ---------------------------------------------------------------------------
