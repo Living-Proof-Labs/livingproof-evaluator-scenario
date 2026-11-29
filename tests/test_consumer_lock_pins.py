@@ -97,6 +97,19 @@ def test_the_lock_matches_the_pinned_reports_action():
     check_lock(json.loads(lock.read_text(encoding="utf-8")), action_lock, found[0])
 
 
+@pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
+def test_the_pin_comment_tag_peels_to_the_pinned_sha():
+    """A `# vX.Y.Z` comment that names another release would mislead the next bump (#80)."""
+    sha, tag = the_action_pin(action_pins())
+    obj = json.loads(_fetch(f"https://api.github.com/repos/{ACTION}/git/ref/tags/{tag}"))["object"]
+    if obj["type"] == "tag":
+        obj = json.loads(_fetch(f"https://api.github.com/repos/{ACTION}/git/tags/{obj['sha']}"))[
+            "object"
+        ]
+    assert obj["type"] == "commit", obj
+    assert obj["sha"] == sha, f"{tag} peels to {obj['sha']}, not the pinned {sha}"
+
+
 # The comparison itself, offline, on the case #77 and #79 hit and its neighbours.
 ACTION_RELEASES = {
     "verifier": {"repository": "Living-Proof-Labs/capability-verifier", "tag": "v4.2.0"},
@@ -120,6 +133,11 @@ def test_a_matching_lock_passes():
     ("releases", "verifier_tag"),
     [
         ({"verifier": {**ACTION_RELEASES["verifier"], "tag": "v3.1.5"}}, "v4.2.0"),
+        (
+            {"verifier": {**ACTION_RELEASES["verifier"], "repository": "Living-Proof-Labs/fork"}},
+            "v4.2.0",
+        ),
+        ({"verifier": {**ACTION_RELEASES["verifier"], "commit": "f" * 40}}, "v4.2.0"),
         ({}, "v4.1.0"),
         ({"reporter": {**ACTION_RELEASES["reporter"], "tag": "v3.22.0"}}, "v4.2.0"),
         ({"reporter": {**ACTION_RELEASES["reporter"], "commit": "e" * 40}}, "v4.2.0"),
