@@ -24,7 +24,7 @@ DOCS = (ROOT / ".github/workflows/docs.yml").read_text()
 SHA = "a" * 40
 OTHER = "b" * 40
 EXPECTED_SKIPS = {
-    "push": ["manual"],
+    "push": ["manual", "version"],
     "workflow_dispatch": ["reports-site", "smoke", "smoke-proof", "verify"],
     "merge_group": ["manual", "version"],
 }
@@ -146,6 +146,7 @@ def test_the_gate_skips_are_exactly_the_documented_ones():
         ("merge_group", ["smoke"], False),
         ("pull_request", ["manual"], False),
         ("pull_request", ["version"], False),
+        ("push", ["version", "manual"], True),
         ("push", ["manual"], True),
         ("push", ["smoke-proof"], False),
         ("workflow_dispatch", ["verify", "smoke", "smoke-proof", "reports-site"], True),
