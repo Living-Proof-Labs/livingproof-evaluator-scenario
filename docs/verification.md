@@ -50,7 +50,9 @@ These checks do not establish external link availability or live site usability.
 ## Publication
 
 The manual is release-first. On `main`, verification (tests, the Scenario smoke
-proof and the reports section) gates the `release` job, which tags `main` first. Only
+proof and the reports section) gates the `release` job, which tags `main` first. A
+main push runs no version forecast before it; only pull requests and the
+workflow_dispatch retry plan a version. Only
 when that push published `v<version>` at the exact commit does `manual-release`
 (which calls `.github/workflows/docs.yml`) build the manual from the release's
 version and commit, with the package installed at that version. The build refuses a
