@@ -117,29 +117,28 @@ def test_manual_is_built_for_the_planned_version_after_the_smoke():
     }
 
 
-def test_release_waits_for_the_manual_and_must_tag_its_version():
+def test_release_follows_verification_and_the_manual_follows_the_release():
+    # Release-first (#91): the manual is built after the release, from its outputs.
     tag = adopted_guidelines_tag()
     release = job(VERIFY, "release")
     assert scalar(release, "uses") == f"{GUIDELINES_WORKFLOW}semantic-release.yml@{tag}"
-    assert needs(release) == {"verify", "version", "manual"}
-    when = condition(release)
-    for binding in (
-        "github.event_name == 'push' && github.ref == 'refs/heads/main'",
-        "needs.version.outputs.version == needs.manual.outputs.pages-version",
-        "needs.version.outputs.git-tag == format('v{0}', needs.version.outputs.version)",
-        "needs.manual.outputs.pages-commit == github.sha",
-        "needs.manual.outputs.pages-attempt == github.run_attempt",
-    ):
-        assert binding in when, binding
-    assert mapping(release, "with") == {
-        "expected-version": "${{ needs.manual.outputs.pages-version }}",
-        "expected-commit": "${{ needs.manual.outputs.pages-commit }}",
+    assert needs(release) == {"verify", "smoke-proof", "reports-site"}
+    assert scalar(release, "if") == "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+    assert "with:" not in release
+    after = job(VERIFY, "manual-release")
+    assert needs(after) == {"release"}
+    assert mapping(after, "with") == {
+        "source-commit": "${{ needs.release.outputs.commit }}",
+        "version": "${{ needs.release.outputs.version }}",
+        "plan-run": "${{ github.run_id }}",
+        "plan-attempt": "${{ github.run_attempt }}",
     }
 
 
 def test_release_waits_for_the_smoke_proof_through_the_manual():
-    """A failed or cancelled smoke proof on main skips the manual, and so the release."""
-    assert "manual" in needs(job(VERIFY, "release"))
+    """A failed or cancelled smoke proof on main skips the release, and so the manual."""
+    assert "smoke-proof" in needs(job(VERIFY, "release"))
+    assert needs(job(VERIFY, "manual-release")) == {"release"}
     manual = job(VERIFY, "manual")
     assert "smoke-proof" in needs(manual)
     when = condition(manual)
@@ -153,14 +152,14 @@ def test_release_waits_for_the_smoke_proof_through_the_manual():
 
 def test_deploy_is_after_the_published_release_of_the_manual_version():
     deploy = job(VERIFY, "deploy")
-    assert needs(deploy) == {"manual", "release"}
+    assert needs(deploy) == {"manual", "manual-release", "release"}
     when = condition(deploy)
     for binding in (
         "github.ref == 'refs/heads/main'",
         "needs.release.result == 'success'",
         "needs.release.outputs.published == 'true'",
-        "needs.release.outputs.version == needs.manual.outputs.pages-version",
-        "needs.release.outputs.commit == needs.manual.outputs.pages-commit",
+        "needs.manual-release.outputs.pages-version == needs.release.outputs.version",
+        "needs.manual-release.outputs.pages-commit == needs.release.outputs.commit",
         "needs.release.result == 'skipped'",
     ):
         assert binding in when, binding
@@ -172,11 +171,16 @@ def test_deploy_is_after_the_published_release_of_the_manual_version():
     }
     assert mapping(deploy, "environment")["name"] == "github-pages"
     env = mapping(deploy, "env")
-    assert env["MANUAL_VERSION"] == "${{ needs.manual.outputs.pages-version }}"
+    assert env["MANUAL_VERSION"] == (
+        "${{ needs.manual-release.outputs.pages-version || needs.manual.outputs.pages-version }}"
+    )
     assert env["RELEASE_TAG"] == "${{ needs.release.outputs.git-tag || inputs.release_tag }}"
     last = steps(deploy)[-1]
     assert "uses: actions/deploy-pages@" in last
-    assert "artifact_name: ${{ needs.manual.outputs.pages-name }}" in last
+    assert (
+        "artifact_name: ${{ needs.manual-release.outputs.pages-name"
+        " || needs.manual.outputs.pages-name }}" in last
+    )
     preflight = steps(deploy)[0]
     for binding in (
         'test "$RELEASE_TAG" = "v$MANUAL_VERSION"',

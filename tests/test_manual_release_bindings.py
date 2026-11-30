@@ -24,6 +24,7 @@ DOCS = (ROOT / ".github/workflows/docs.yml").read_text()
 SHA = "a" * 40
 OTHER = "b" * 40
 EXPECTED_SKIPS = {
+    "push": ["manual", "version"],
     "workflow_dispatch": ["reports-site", "smoke", "smoke-proof", "verify"],
     "merge_group": ["manual", "version"],
 }
@@ -95,14 +96,15 @@ def test_the_manual_job_grants_what_the_called_build_declares():
     assert mapping(job(DOCS, "build"), "permissions") == wanted
 
 
-def test_release_runs_only_for_a_planned_release():
+def test_the_main_manual_is_built_only_for_a_release_published_at_this_commit():
     when = " ".join(
-        re.search(r"^    if: >-\n((?:      .*\n)+)", job(VERIFY, "release"), re.M).group(1).split()
+        re.search(r"^    if: >-\n((?:      .*\n)+)", job(VERIFY, "manual-release"), re.M)
+        .group(1)
+        .split()
     )
-    assert "needs.version.outputs.version != ''" in when
-    assert "needs.manual.outputs.pages-run == github.run_id" in when
-    assert "needs.manual.outputs.pages-name != ''" in when
-    assert "needs.manual.outputs.pages-tar-sha256 != ''" in when
+    assert "needs.release.outputs.published == 'true'" in when
+    assert "needs.release.outputs.version != ''" in when
+    assert "needs.release.outputs.commit == github.sha" in when
 
 
 def test_the_reports_are_built_for_the_source_commit_not_the_merge_ref():
@@ -144,7 +146,8 @@ def test_the_gate_skips_are_exactly_the_documented_ones():
         ("merge_group", ["smoke"], False),
         ("pull_request", ["manual"], False),
         ("pull_request", ["version"], False),
-        ("push", ["manual"], False),
+        ("push", ["version", "manual"], True),
+        ("push", ["manual"], True),
         ("push", ["smoke-proof"], False),
         ("workflow_dispatch", ["verify", "smoke", "smoke-proof", "reports-site"], True),
         ("workflow_dispatch", ["verify", "smoke", "smoke-proof", "reports-site", "manual"], False),
