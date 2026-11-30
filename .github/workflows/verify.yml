@@ -111,11 +111,11 @@ jobs:
     with:
       replay-tag: ${{ inputs.release_tag || '' }}
   manual:
-    # Release-first manual (#63), the livingproof-evaluator-run pattern: the manual is
-    # built for the version the release will tag, the release must match it, and only
-    # then is it deployed. Wait for the smoke on push and same-repository PRs so the
-    # Pages tar includes its report. workflow_dispatch and fork PRs skip the smoke; the
-    # job still runs, and the docs build looks up the main push run on a retry.
+    # Pull request preview from the candidate, and the workflow_dispatch retry of an
+    # existing published tag. A main push builds manual-release after the release (#91).
+    # Wait for the smoke on same-repository PRs so the preview includes its report.
+    # workflow_dispatch and fork PRs skip the smoke; the job still runs, and the docs
+    # build looks up the main push run on a retry.
     needs: [version, smoke-proof]
     if: >-
       always() &&
@@ -125,8 +125,7 @@ jobs:
         (github.event_name == 'workflow_dispatch' ||
          github.event_name == 'pull_request'))) &&
       ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
-       (github.ref == 'refs/heads/main' &&
-        (github.event_name == 'push' || github.event_name == 'workflow_dispatch')))
+       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'))
     permissions:
       contents: read
       actions: read
@@ -247,7 +246,7 @@ jobs:
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"workflow_dispatch": ["verify", "smoke", "smoke-proof", "reports-site"], "merge_group": ["version", "manual"]}'
+      ALLOWED_SKIPS: '{"push": ["manual"], "workflow_dispatch": ["verify", "smoke", "smoke-proof", "reports-site"], "merge_group": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
@@ -274,38 +273,56 @@ jobs:
           print("All verification jobs passed: " + ", ".join(sorted(needs)))
           PYTHON
   release:
-    needs: [verify, version, manual]
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      needs.version.outputs.version != '' &&
-      needs.version.outputs.git-tag == format('v{0}', needs.version.outputs.version) &&
-      needs.version.outputs.version == needs.manual.outputs.pages-version &&
-      needs.manual.outputs.pages-commit == github.sha &&
-      needs.manual.outputs.pages-run == github.run_id &&
-      needs.manual.outputs.pages-attempt == github.run_attempt &&
-      needs.manual.outputs.pages-name != '' &&
-      needs.manual.outputs.pages-tar-sha256 != ''
+    # Release-first (#91): verification gates the release; the manual is built after it.
+    needs: [verify, smoke-proof, reports-site]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.12.0
+  manual-release:
+    # Release-first (#91): the Pages manual for the release's version and commit,
+    # built only when this push published tag v<version> at github.sha.
+    needs: release
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.release.result == 'success' &&
+      needs.release.outputs.published == 'true' &&
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/docs.yml
     with:
-      expected-version: ${{ needs.manual.outputs.pages-version }}
-      expected-commit: ${{ needs.manual.outputs.pages-commit }}
+      source-commit: ${{ needs.release.outputs.commit }}
+      version: ${{ needs.release.outputs.version }}
+      plan-run: ${{ github.run_id }}
+      plan-attempt: ${{ github.run_attempt }}
   deploy:
-    needs: [manual, release]
+    # A main push deploys manual-release; the workflow_dispatch retry deploys manual.
+    needs: [manual, manual-release, release]
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      needs.manual.result == 'success' &&
-      needs.manual.outputs.pages-commit == github.sha &&
-      needs.manual.outputs.pages-run == github.run_id &&
-      needs.manual.outputs.pages-name != '' &&
-      needs.manual.outputs.pages-tar-sha256 != '' &&
-      ((github.event_name == 'push' && needs.release.result == 'success' &&
+      ((github.event_name == 'push' &&
+        needs.release.result == 'success' &&
         needs.release.outputs.published == 'true' &&
-        needs.release.outputs.version == needs.manual.outputs.pages-version &&
-        needs.release.outputs.commit == needs.manual.outputs.pages-commit) ||
+        needs.release.outputs.version != '' &&
+        needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+        needs.release.outputs.commit == github.sha &&
+        needs.manual-release.result == 'success' &&
+        needs.manual-release.outputs.pages-version == needs.release.outputs.version &&
+        needs.manual-release.outputs.pages-commit == needs.release.outputs.commit &&
+        needs.manual-release.outputs.pages-run == github.run_id &&
+        needs.manual-release.outputs.pages-name != '' &&
+        needs.manual-release.outputs.pages-tar-sha256 != '') ||
        (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' &&
-        needs.release.result == 'skipped'))
+        needs.release.result == 'skipped' &&
+        needs.manual.result == 'success' &&
+        needs.manual.outputs.pages-commit == github.sha &&
+        needs.manual.outputs.pages-run == github.run_id &&
+        needs.manual.outputs.pages-name != '' &&
+        needs.manual.outputs.pages-tar-sha256 != ''))
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -317,11 +334,11 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
-      SOURCE_SHA: ${{ needs.manual.outputs.pages-commit }}
-      MANUAL_VERSION: ${{ needs.manual.outputs.pages-version }}
+      SOURCE_SHA: ${{ needs.manual-release.outputs.pages-commit || needs.manual.outputs.pages-commit }}
+      MANUAL_VERSION: ${{ needs.manual-release.outputs.pages-version || needs.manual.outputs.pages-version }}
       RELEASE_TAG: ${{ needs.release.outputs.git-tag || inputs.release_tag }}
-      PRODUCER_ATTEMPT: ${{ needs.manual.outputs.pages-attempt }}
-      ARTIFACT_NAME: ${{ needs.manual.outputs.pages-name }}
+      PRODUCER_ATTEMPT: ${{ needs.manual-release.outputs.pages-attempt || needs.manual.outputs.pages-attempt }}
+      ARTIFACT_NAME: ${{ needs.manual-release.outputs.pages-name || needs.manual.outputs.pages-name }}
     steps:
       - name: Require a published stable release at current main inside the deployment lock
         shell: bash
@@ -435,4 +452,4 @@ jobs:
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         id: deployment
         with:
-          artifact_name: ${{ needs.manual.outputs.pages-name }}
+          artifact_name: ${{ needs.manual-release.outputs.pages-name || needs.manual.outputs.pages-name }}
