@@ -109,11 +109,10 @@ def test_the_main_manual_is_built_only_for_a_release_published_at_this_commit():
 
 def test_the_reports_are_built_for_the_source_commit_not_the_merge_ref():
     # In a pull request github.sha is the merge ref, which is not the commit the report names.
-    evaluators = re.findall(r"^ +evaluators: (.+)$", DOCS, flags=re.MULTILINE)
-    assert evaluators == [
-        "Living-Proof-Labs/livingproof-evaluator-scenario@${{ inputs.source-commit }}"
-        "/livingproof-evaluator.json"
-    ]
+    # Site consumes the already-rendered report selected for the exact source commit.
+    selection = next(s for s in steps(job(DOCS, "build")) if "reports_section.py select-run" in s)
+    assert "PUBLISH_COMMIT: ${{ inputs.source-commit }}" in selection
+    assert "github.sha" not in selection
 
 
 def gate(results, event):
