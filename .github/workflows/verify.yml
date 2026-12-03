@@ -398,10 +398,11 @@ jobs:
       group: scenario-pypi-queue-${{ github.sha }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@61a505a45bce05f8b2ff05416040f26d46b27d00 # v9.16.0
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
+          source-event: push-attempt
   manual-release:
     # Release-first (#91): the Pages manual for the release's version and commit,
     # built only when this push published tag v<version> at github.sha.

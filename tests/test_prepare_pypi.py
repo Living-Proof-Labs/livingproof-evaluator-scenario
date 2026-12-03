@@ -18,6 +18,8 @@ spec.loader.exec_module(pypi)
 TAG = "v1.9.11"
 SHA = "a" * 40
 RUN = "123"
+ATTEMPT = "2"
+ATTEMPT_PATH = f"actions/runs/{RUN}/attempts/{ATTEMPT}"
 REPO_ID = "456"
 PREFIX = "livingproof_evaluator_scenario-1.9.11"
 
@@ -58,8 +60,8 @@ def release_fixture():
         "published_at": "2026-12-03T02:02:00Z",
     }
     return {
-        "actions/runs/123": run,
-        "actions/runs/123/attempts/2/jobs?per_page=100": {"jobs": jobs, "total_count": 3},
+        ATTEMPT_PATH: run,
+        f"{ATTEMPT_PATH}/jobs?per_page=100": {"jobs": jobs, "total_count": 3},
         f"releases/tags/{TAG}": release,
     }
 
@@ -85,7 +87,7 @@ def test_authenticate_exact_successful_protected_main_source():
             pytest.fail(operation)
 
     assert (
-        pypi.authenticate(TAG, SHA, RUN, REPO_ID, fixture.__getitem__, git)
+        pypi.authenticate(TAG, SHA, RUN, ATTEMPT, REPO_ID, fixture.__getitem__, git)
         == fixture[f"releases/tags/{TAG}"]
     )
 
@@ -94,6 +96,7 @@ def test_authenticate_exact_successful_protected_main_source():
     ("record", "field", "value"),
     [
         ("run", "event", "workflow_dispatch"),
+        ("run", "run_attempt", 1),
         ("run", "head_branch", "feature"),
         ("run", "path", ".github/workflows/docs.yml"),
         ("run", "head_sha", "b" * 40),
@@ -108,9 +111,9 @@ def test_authenticate_exact_successful_protected_main_source():
 )
 def test_authenticator_refuses_wrong_or_failed_release(record, field, value):
     fixture = release_fixture()
-    jobs = fixture["actions/runs/123/attempts/2/jobs?per_page=100"]["jobs"]
+    jobs = fixture[f"{ATTEMPT_PATH}/jobs?per_page=100"]["jobs"]
     records = {
-        "run": fixture["actions/runs/123"],
+        "run": fixture[ATTEMPT_PATH],
         "release": fixture[f"releases/tags/{TAG}"],
         "job": jobs[2],
         "step": jobs[1]["steps"][0],
@@ -121,7 +124,7 @@ def test_authenticator_refuses_wrong_or_failed_release(record, field, value):
         return {"rev-parse": SHA, "show": "jobs:\n  queue-pypi:\n"}.get(operation)
 
     with pytest.raises(ValueError):
-        pypi.authenticate(TAG, SHA, RUN, REPO_ID, fixture.__getitem__, git)
+        pypi.authenticate(TAG, SHA, RUN, ATTEMPT, REPO_ID, fixture.__getitem__, git)
 
 
 def test_no_backfill_before_sender_enrollment():
@@ -130,10 +133,63 @@ def test_no_backfill_before_sender_enrollment():
             TAG,
             SHA,
             RUN,
+            ATTEMPT,
             REPO_ID,
             lambda _path: pytest.fail("Predating commits must not query releases"),
             lambda operation, *_args: SHA if operation == "rev-parse" else "",
         )
+
+
+def test_delayed_attempt_one_cannot_borrow_attempt_two_evidence():
+    fixture = release_fixture()
+    attempted = f"actions/runs/{RUN}/attempts/1"
+    # The requested attempt exists, but the repository has since re-run it.
+    # Even if its job listing accidentally contains successful attempt-two jobs,
+    # the receiver must not query the latest run, a newer attempt, or the release.
+    allowed = {
+        attempted: {**fixture[ATTEMPT_PATH], "run_attempt": 1},
+        f"{attempted}/jobs?per_page=100": fixture[f"{ATTEMPT_PATH}/jobs?per_page=100"],
+    }
+    requested = []
+
+    def request(path):
+        requested.append(path)
+        return allowed[path]
+
+    def git(operation, *_args):
+        return {"rev-parse": SHA, "show": "jobs:\n  queue-pypi:\n"}.get(operation)
+
+    with pytest.raises(ValueError, match="evidence for package-release"):
+        pypi.authenticate(TAG, SHA, RUN, "1", REPO_ID, request, git)
+    assert requested == list(allowed)
+
+
+@pytest.mark.parametrize("attempt", ["", "0", "01", "-1", "1/2"])
+def test_receiver_refuses_missing_or_noncanonical_attempt(attempt):
+    def untouched(*_args):
+        pytest.fail("Invalid requests must not read Git or GitHub")
+
+    with pytest.raises(ValueError, match="Invalid release inputs"):
+        pypi.authenticate(TAG, SHA, RUN, attempt, REPO_ID, untouched, untouched)
+
+
+def test_workflow_handoff_requires_attempt_with_matching_dispatch_title():
+    root = SCRIPT.parents[1]
+    sender = (root / pypi.SOURCE_WORKFLOW).read_text().split("  queue-pypi:\n", 1)[1]
+    receiver = (root / pypi.RECEIVER).read_text()
+    assert "dispatch-pypi@61a505a45bce05f8b2ff05416040f26d46b27d00 # v9.16.0" in sender
+    assert "source-event: push-attempt" in sender
+    assert (
+        "run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }} "
+        "(${{ inputs.release_run_id }}:${{ inputs.release_run_attempt }})"
+    ) in receiver
+    assert (
+        "release_run_attempt:\n"
+        "        description: Exact attempt of the protected Verify run that published this release\n"
+        "        type: string\n"
+        "        required: true"
+    ) in receiver
+    assert "RELEASE_RUN_ATTEMPT: ${{ inputs.release_run_attempt }}" in receiver
 
 
 def package_assets(tmp_path, requirements, sdist_requirements):

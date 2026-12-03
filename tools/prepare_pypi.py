@@ -53,13 +53,16 @@ def successful(item):
     return item.get("status") == "completed" and item.get("conclusion") == "success"
 
 
-def authenticate(tag, source, producer, repository_id, request=api, command=git, pause=time.sleep):
+def authenticate(
+    tag, source, producer, attempt, repository_id, request=api, command=git, pause=time.sleep
+):
     require(
         len(tag) <= 64
         and tag != "v0.0.0"
         and TAG.fullmatch(tag)
         and SHA.fullmatch(source)
         and ID.fullmatch(producer)
+        and ID.fullmatch(attempt)
         and ID.fullmatch(repository_id),
         "Invalid release inputs",
     )
@@ -76,25 +79,26 @@ def authenticate(tag, source, producer, repository_id, request=api, command=git,
         "Source predates automatic PyPI enrollment",
     )
 
-    detail = request(f"actions/runs/{producer}")
+    # A delayed dispatch must never adopt the current (possibly newer) run attempt.
+    producer_attempt = f"actions/runs/{producer}/attempts/{attempt}"
+    detail = request(producer_attempt)
     repo = detail.get("head_repository") or {}
-    attempt = str(detail.get("run_attempt"))
     require(
         str(detail.get("id")) == producer
-        and ID.fullmatch(attempt)
+        and str(detail.get("run_attempt")) == attempt
         and detail.get("path") == SOURCE_WORKFLOW
         and detail.get("event") == "push"
         and detail.get("head_branch") == "main"
         and detail.get("head_sha") == source
         and repo.get("full_name") == REPO
         and str(repo.get("id")) == repository_id,
-        "Expected exact same-repository Scenario release push",
+        "Expected the exact same-repository Scenario release push attempt",
     )
 
     # GitHub can start the receiver before the sender job's post steps are indexed.
     # Wait for that exact job only; a pending or failed Pages job is irrelevant.
     for i in range(10):
-        record = request(f"actions/runs/{producer}/attempts/{attempt}/jobs?per_page=100")
+        record = request(f"{producer_attempt}/jobs?per_page=100")
         jobs = record["jobs"]
         require(len(jobs) == record["total_count"], "Incomplete Scenario release job record")
         matching = [job for job in jobs if job.get("name") == "queue-pypi"]
@@ -225,7 +229,11 @@ def main():
     require(env["GITHUB_REPOSITORY"] == REPO, "Unexpected repository")
     tag = env["RELEASE_TAG"]
     release = authenticate(
-        tag, env["SOURCE_SHA"], env["RELEASE_RUN_ID"], env["GITHUB_REPOSITORY_ID"]
+        tag,
+        env["SOURCE_SHA"],
+        env["RELEASE_RUN_ID"],
+        env["RELEASE_RUN_ATTEMPT"],
+        env["GITHUB_REPOSITORY_ID"],
     )
     hashes = stage(tag, release, args.scratch, args.output)
     require_index_metadata(args.output, tag)

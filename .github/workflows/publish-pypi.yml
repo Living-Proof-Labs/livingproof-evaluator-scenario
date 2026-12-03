@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Publish verified Scenario distributions to PyPI
-run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }} (${{ inputs.release_run_id }}:${{ inputs.release_run_attempt }})
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +14,10 @@ on:
         required: true
       release_run_id:
         description: Exact normal Verify producer and dispatch run
+        type: string
+        required: true
+      release_run_attempt:
+        description: Exact attempt of the protected Verify run that published this release
         type: string
         required: true
 permissions: {}
@@ -35,6 +39,7 @@ jobs:
       RELEASE_TAG: ${{ inputs.release_tag }}
       SOURCE_SHA: ${{ inputs.source_sha }}
       RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+      RELEASE_RUN_ATTEMPT: ${{ inputs.release_run_attempt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
