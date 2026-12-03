@@ -182,7 +182,6 @@ jobs:
         with:
           runs-dir: artifacts/smoke-report
           output-dir: artifacts/reports-site/reports
-          evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ inputs.source-commit }}/livingproof-evaluator.json
           site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
           upload-artifact: 'false'
           reset-history: ${{ inputs.reset-report-history && 'true' || 'false' }}

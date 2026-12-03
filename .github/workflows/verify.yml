@@ -242,7 +242,6 @@ jobs:
         with:
           runs-dir: artifacts/smoke-report
           output-dir: artifacts/reports-site/reports
-          evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ github.event.pull_request.head.sha || github.sha }}/livingproof-evaluator.json
           restore-history: 'false'
           site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
   verification-gate:
