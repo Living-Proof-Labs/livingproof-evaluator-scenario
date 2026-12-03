@@ -127,10 +127,11 @@ def test_release_follows_verification_and_the_manual_follows_the_release():
     release = job(VERIFY, "release")
     assert scalar(release, "uses") == f"{GUIDELINES_WORKFLOW}semantic-release.yml@{tag}"
     assert needs(release) == {"verify", "smoke-proof", "reports-site"}
-    assert scalar(release, "if") == "github.event_name == 'push' && github.ref == 'refs/heads/main'"
-    assert "with:" not in release
+    assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in condition(release)
+    assert "github.ref_protected" in condition(release)
+    assert mapping(release, "with") == {"draft-release": "true"}
     after = job(VERIFY, "manual-release")
-    assert needs(after) == {"release"}
+    assert needs(after) == {"release", "publish-release"}
     assert mapping(after, "with") == {
         "source-commit": "${{ needs.release.outputs.commit }}",
         "version": "${{ needs.release.outputs.version }}",
@@ -142,7 +143,7 @@ def test_release_follows_verification_and_the_manual_follows_the_release():
 def test_release_waits_for_the_smoke_proof_through_the_manual():
     """A failed or cancelled smoke proof on main skips the release, and so the manual."""
     assert "smoke-proof" in needs(job(VERIFY, "release"))
-    assert needs(job(VERIFY, "manual-release")) == {"release"}
+    assert needs(job(VERIFY, "manual-release")) == {"release", "publish-release"}
     manual = job(VERIFY, "manual")
     assert "smoke-proof" in needs(manual)
     when = condition(manual)
@@ -156,12 +157,13 @@ def test_release_waits_for_the_smoke_proof_through_the_manual():
 
 def test_deploy_is_after_the_published_release_of_the_manual_version():
     deploy = job(VERIFY, "deploy")
-    assert needs(deploy) == {"manual", "manual-release", "release"}
+    assert needs(deploy) == {"manual", "manual-release", "release", "publish-release"}
     when = condition(deploy)
     for binding in (
         "github.ref == 'refs/heads/main'",
         "needs.release.result == 'success'",
-        "needs.release.outputs.published == 'true'",
+        "needs.release.outputs.draft-created == 'true'",
+        "needs.publish-release.result == 'success'",
         "needs.manual-release.outputs.pages-version == needs.release.outputs.version",
         "needs.manual-release.outputs.pages-commit == needs.release.outputs.commit",
         "needs.release.result == 'skipped'",

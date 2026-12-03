@@ -15,7 +15,7 @@ from test_manual_release import VERIFY, condition, job, needs
 VERIFICATION = {"verify", "smoke-proof", "reports-site"}
 PUBLISHED_AT_THIS_COMMIT = (
     "needs.release.result == 'success'",
-    "needs.release.outputs.published == 'true'",
+    "needs.release.outputs.draft-created == 'true'",
     "needs.release.outputs.version != ''",
     "needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version)",
     "needs.release.outputs.commit == github.sha",

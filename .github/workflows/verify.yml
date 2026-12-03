@@ -68,6 +68,8 @@ jobs:
           # the fixture lock hash), so drift fails the job that bumped it (#46).
           LIVINGPROOF_NETWORK: "1"
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Build and exercise development distributions
+        run: bash scripts/package-scenario.sh "$RUNNER_TEMP/scenario-development"
       - name: Publish test results
         id: report
         if: ${{ !cancelled() }}
@@ -285,18 +287,130 @@ jobs:
   release:
     # Release-first (#91): verification gates the release; the manual is built after it.
     needs: [verify, smoke-proof, reports-site]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
       contents: write
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.15.0
-  manual-release:
-    # Release-first (#91): the Pages manual for the release's version and commit,
-    # built only when this push published tag v<version> at github.sha.
+    with:
+      draft-release: true
+  package-release:
     needs: release
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
+      needs.release.outputs.draft-created == 'true' &&
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      artifact-id: ${{ steps.retain.outputs.artifact-id }}
+      checksum-digest: ${{ steps.package.outputs.checksum-digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          python-version: "3.12"
+      - name: Build and verify the exact tagged Python distributions
+        id: package
+        env:
+          RELEASE_SOURCE: ${{ needs.release.outputs.commit }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
+        run: |
+          test "$RELEASE_SOURCE" = "$GITHUB_SHA"
+          bash scripts/package-scenario.sh "$RUNNER_TEMP/scenario-dist" \
+            "$RELEASE_VERSION" "$RELEASE_TAG" "$RELEASE_SOURCE"
+          digest="$(sha256sum "$RUNNER_TEMP/scenario-dist/SHA256SUMS" | cut -d ' ' -f 1)"
+          printf 'checksum-digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+      - name: Retain only the verified Python release files
+        id: retain
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-python-dist-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/scenario-dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    needs: [release, package-release]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
+      needs.release.outputs.draft-created == 'true' &&
+      needs.release.outputs.commit == github.sha
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package-release.outputs.artifact-id }}
+          path: dist/
+          merge-multiple: true
+      - name: Recheck identified Python distribution bytes
+        working-directory: dist
+        env:
+          CHECKSUM_DIGEST: ${{ needs.package-release.outputs.checksum-digest }}
+        run: |
+          [[ "$CHECKSUM_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  SHA256SUMS\n' "$CHECKSUM_DIGEST" | sha256sum --check --strict
+          sha256sum --check --strict SHA256SUMS
+      - name: Publish verified distributions and verify anonymous downloads
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          asset-policy: strict
+          assets: |
+            dist/livingproof_evaluator_scenario-*.whl
+            dist/livingproof_evaluator_scenario-*.tar.gz
+            dist/SHA256SUMS
+
+  queue-pypi:
+    # Neither GitHub release publication nor Pages depends on this relay or PyPI.
+    # The separate receiver waits for this exact sender job.
+    needs: [release, package-release, publish-release]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
+      needs.release.outputs.draft-created == 'true' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha &&
+      needs.package-release.result == 'success' &&
+      needs.publish-release.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    concurrency:
+      group: scenario-pypi-queue-${{ github.sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          source-sha: ${{ github.sha }}
+  manual-release:
+    # Release-first (#91): the Pages manual for the release's version and commit,
+    # built only when this push published tag v<version> at github.sha.
+    needs: [release, publish-release]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.release.result == 'success' &&
-      needs.release.outputs.published == 'true' &&
+      needs.release.outputs.draft-created == 'true' &&
+      needs.publish-release.result == 'success' &&
       needs.release.outputs.version != '' &&
       needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
       needs.release.outputs.commit == github.sha
@@ -311,12 +425,13 @@ jobs:
       plan-attempt: ${{ github.run_attempt }}
   deploy:
     # A main push deploys manual-release; the workflow_dispatch retry deploys manual.
-    needs: [manual, manual-release, release]
+    needs: [manual, manual-release, release, publish-release]
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'push' &&
         needs.release.result == 'success' &&
-        needs.release.outputs.published == 'true' &&
+        needs.release.outputs.draft-created == 'true' &&
+        needs.publish-release.result == 'success' &&
         needs.release.outputs.version != '' &&
         needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
         needs.release.outputs.commit == github.sha &&

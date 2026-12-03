@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Exercise the receiver boundary without publishing or consulting a registry."""
+
+import hashlib
+import importlib.util
+import io
+from pathlib import Path
+import tarfile
+import zipfile
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "tools/prepare_pypi.py"
+spec = importlib.util.spec_from_file_location("prepare_pypi", SCRIPT)
+pypi = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pypi)
+
+TAG = "v1.9.11"
+SHA = "a" * 40
+RUN = "123"
+REPO_ID = "456"
+PREFIX = "livingproof_evaluator_scenario-1.9.11"
+
+
+def release_fixture():
+    success = {"status": "completed", "conclusion": "success"}
+    run = {
+        "id": 123,
+        "run_attempt": 2,
+        "path": pypi.SOURCE_WORKFLOW,
+        "event": "push",
+        "head_branch": "main",
+        "head_sha": SHA,
+        "head_repository": {"full_name": pypi.REPO, "id": 456},
+    }
+    step = {
+        **success,
+        "name": pypi.PUBLISH_STEP,
+        "started_at": "2026-12-03T02:01:00Z",
+        "completed_at": "2026-12-03T02:03:00Z",
+    }
+    jobs = [
+        {
+            **success,
+            "name": name,
+            "head_sha": SHA,
+            "run_id": 123,
+            "run_attempt": 2,
+            "steps": [step] if name == "publish-release" else [],
+        }
+        for name in ("package-release", "publish-release", "queue-pypi")
+    ]
+    release = {
+        "tag_name": TAG,
+        "immutable": True,
+        "draft": False,
+        "prerelease": False,
+        "published_at": "2026-12-03T02:02:00Z",
+    }
+    return {
+        "actions/runs/123": run,
+        "actions/runs/123/attempts/2/jobs?per_page=100": {"jobs": jobs, "total_count": 3},
+        f"releases/tags/{TAG}": release,
+    }
+
+
+def test_authenticate_exact_successful_protected_main_source():
+    fixture = release_fixture()
+
+    def git(operation, *args):
+        if operation == "merge-base":
+            assert args == ("--is-ancestor", SHA, "HEAD")
+        elif operation == "rev-parse":
+            assert f"{TAG}^{{commit}}" in args[-1]
+            return SHA
+        elif operation == "cat-file":
+            assert args in (
+                ("-e", f"{SHA}:{pypi.SOURCE_WORKFLOW}"),
+                ("-e", f"{SHA}:{pypi.RECEIVER}"),
+            )
+        elif operation == "show":
+            assert args == (f"{SHA}:{pypi.SOURCE_WORKFLOW}",)
+            return "jobs:\n  queue-pypi:\n"
+        else:
+            pytest.fail(operation)
+
+    assert (
+        pypi.authenticate(TAG, SHA, RUN, REPO_ID, fixture.__getitem__, git)
+        == fixture[f"releases/tags/{TAG}"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("record", "field", "value"),
+    [
+        ("run", "event", "workflow_dispatch"),
+        ("run", "head_branch", "feature"),
+        ("run", "path", ".github/workflows/docs.yml"),
+        ("run", "head_sha", "b" * 40),
+        ("run", "head_repository", {"full_name": "a/fork", "id": 456}),
+        ("release", "immutable", False),
+        ("release", "prerelease", True),
+        ("release", "published_at", "2026-12-03T02:00:00Z"),
+        ("job", "run_attempt", 1),
+        ("job", "conclusion", "failure"),
+        ("step", "conclusion", "failure"),
+    ],
+)
+def test_authenticator_refuses_wrong_or_failed_release(record, field, value):
+    fixture = release_fixture()
+    jobs = fixture["actions/runs/123/attempts/2/jobs?per_page=100"]["jobs"]
+    records = {
+        "run": fixture["actions/runs/123"],
+        "release": fixture[f"releases/tags/{TAG}"],
+        "job": jobs[2],
+        "step": jobs[1]["steps"][0],
+    }
+    records[record][field] = value
+
+    def git(operation, *_args):
+        return {"rev-parse": SHA, "show": "jobs:\n  queue-pypi:\n"}.get(operation)
+
+    with pytest.raises(ValueError):
+        pypi.authenticate(TAG, SHA, RUN, REPO_ID, fixture.__getitem__, git)
+
+
+def test_no_backfill_before_sender_enrollment():
+    with pytest.raises(ValueError, match="predates"):
+        pypi.authenticate(
+            TAG,
+            SHA,
+            RUN,
+            REPO_ID,
+            lambda _path: pytest.fail("Predating commits must not query releases"),
+            lambda operation, *_args: SHA if operation == "rev-parse" else "",
+        )
+
+
+def package_assets(tmp_path, requirements, sdist_requirements):
+    """Structural fixture only. Nothing represents a real PyPI distribution."""
+    tmp_path.mkdir()
+    wheel = tmp_path / f"{PREFIX}-py3-none-any.whl"
+    sdist = tmp_path / f"{PREFIX}.tar.gz"
+
+    def metadata(deps):
+        return (
+            "Metadata-Version: 2.4\nName: livingproof-evaluator-scenario\nVersion: 1.9.11\n"
+            + "".join(f"Requires-Dist: {requirement}\n" for requirement in deps)
+        ).encode()
+
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr(f"{PREFIX}.dist-info/METADATA", metadata(requirements))
+    with tarfile.open(sdist, "w:gz") as archive:
+        info = tarfile.TarInfo(f"{PREFIX}/PKG-INFO")
+        raw = metadata(sdist_requirements)
+        info.size = len(raw)
+        archive.addfile(info, io.BytesIO(raw))
+    return (wheel, sdist)
+
+
+def test_stage_exact_original_bytes_and_pinned_registry_metadata(tmp_path):
+    deps = ["mcap==1.6.0", "livingproof-scenario-parameters==3.2.0"]
+    originals = package_assets(tmp_path / "immutable", deps, deps)
+    manifest = originals[0].parent / "SHA256SUMS"
+
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    expected = "".join(f"{digest(path)}  {path.name}\n" for path in originals)
+    manifest.write_text(expected)
+    release = {
+        "assets": [
+            {
+                "name": path.name,
+                "digest": f"sha256:{digest(path)}",
+                "size": path.stat().st_size,
+                "state": "uploaded",
+            }
+            for path in (*originals, manifest)
+        ]
+    }
+
+    def download(*args):
+        target = Path(args[args.index("--dir") + 1])
+        for path in (*originals, manifest):
+            (target / path.name).write_bytes(path.read_bytes())
+
+    output = tmp_path / "upload"
+    assert pypi.stage(TAG, release, tmp_path / "download", output, download) == expected
+    pypi.require_index_metadata(output, TAG)
+    assert {(output / p.name).read_bytes() for p in originals} == {
+        p.read_bytes() for p in originals
+    }
+    assert not (output / "SHA256SUMS").exists()
+
+    originals[0].write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="digest differs"):
+        pypi.stage(TAG, release, tmp_path / "another-download", tmp_path / "refused", download)
+    assert not (tmp_path / "refused").exists()
+
+
+@pytest.mark.parametrize(
+    "dependency",
+    [
+        "livingproof-scenario-parameters",
+        "livingproof-scenario-parameters>=3.2.0",
+        "livingproof-scenario-parameters==3.2.0rc1",
+        "livingproof-scenario-parameters @ git+https://example.invalid/specs",
+    ],
+)
+def test_source_distribution_must_also_pin_the_index_dependency(tmp_path, dependency):
+    output = tmp_path / "package"
+    package_assets(output, ["livingproof-scenario-parameters==3.2.0"], [dependency])
+    with pytest.raises(ValueError, match="registry dependencies|must be pinned"):
+        pypi.require_index_metadata(output, TAG)

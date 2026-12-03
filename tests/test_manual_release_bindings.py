@@ -102,7 +102,8 @@ def test_the_main_manual_is_built_only_for_a_release_published_at_this_commit():
         .group(1)
         .split()
     )
-    assert "needs.release.outputs.published == 'true'" in when
+    assert "needs.release.outputs.draft-created == 'true'" in when
+    assert "needs.publish-release.result == 'success'" in when
     assert "needs.release.outputs.version != ''" in when
     assert "needs.release.outputs.commit == github.sha" in when
 
