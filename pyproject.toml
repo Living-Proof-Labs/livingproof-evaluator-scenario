@@ -8,7 +8,7 @@ license = { text = "Apache-2.0" }
 dependencies = [
     "mcap==1.6.0",
     "zstandard==0.25.0",
-    "livingproof-scenario-parameters @ git+https://github.com/Living-Proof-Labs/robot-capability-specs@v2.2.0#subdirectory=python",
+    "livingproof-scenario-parameters==3.3.0",
 ]
 
 [dependency-groups]
@@ -21,9 +21,6 @@ dev = [
 [build-system]
 requires = ["hatchling==1.27.0", "hatch-vcs==0.5.0"]
 build-backend = "hatchling.build"
-
-[tool.hatch.metadata]
-allow-direct-references = true
 
 [tool.hatch.version]
 source = "vcs"
