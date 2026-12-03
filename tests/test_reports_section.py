@@ -14,7 +14,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "docs"))
-from reports_section import add_reports, choose_run, place_thresholds  # noqa: E402
+from reports_section import (  # noqa: E402
+    add_reports,
+    choose_reset_report,
+    choose_run,
+    place_thresholds,
+)
 
 DOCS = (ROOT / ".github/workflows/docs.yml").read_text()
 VERIFY = (ROOT / ".github/workflows/verify.yml").read_text()
@@ -129,6 +134,122 @@ class TestChooseRun:
     def test_the_commit_must_be_a_full_sha(self):
         with pytest.raises(ValueError, match="commit"):
             choose_run(fake_api(good_run()), REPOSITORY, "main", "")
+
+
+def reset_evidence():
+    base = f"repos/{REPOSITORY}"
+    run = good_run(
+        conclusion="failure", run_attempt=1, repository={"full_name": REPOSITORY, "id": 2}
+    )
+    jobs = [
+        {
+            "name": name,
+            "run_id": 4242,
+            "status": "completed",
+            "conclusion": "success",
+            "started_at": "2026-12-02T00:00:01Z",
+            "completed_at": "2026-12-02T00:00:05Z",
+        }
+        for name in (
+            "verify (amd64, ubuntu)",
+            "verify (arm64, ubuntu)",
+            "Repository verification gate",
+            "Reports section",
+            "release / release",
+            "Released Reports Action / Scenario only / collect",
+            "Scenario smoke provenance",
+            "manual-release / build",
+        )
+    ]
+    jobs[-2]["started_at"] = "2026-12-02T00:00:04Z"
+    jobs[-1]["conclusion"] = "failure"
+    jobs[-1]["steps"] = [{"name": "Build the reports section", "conclusion": "failure"}]
+    release = {
+        "tag_name": "v1.9.10",
+        "immutable": True,
+        "draft": False,
+        "prerelease": False,
+        "published_at": "2026-12-02T00:00:03Z",
+    }
+    report = {
+        "id": 111,
+        "name": "scenario-smoke-report",
+        "expired": False,
+        "digest": "sha256:" + "c" * 64,
+        "created_at": "2026-12-02T00:00:02Z",
+        "workflow_run": {
+            "id": 4242,
+            "head_branch": "main",
+            "head_sha": COMMIT,
+            "repository_id": 2,
+            "head_repository_id": 2,
+        },
+    }
+    runs_path = (
+        f"{base}/actions/workflows/verify.yml/runs"
+        f"?head_sha={COMMIT}&event=push&branch=main&per_page=100"
+    )
+    responses = {
+        f"{base}/releases/latest": release,
+        runs_path: {"total_count": 1, "workflow_runs": [run]},
+        f"{base}/actions/runs/4242/attempts/1/jobs?per_page=100": {
+            "total_count": len(jobs),
+            "jobs": jobs,
+        },
+        f"{base}/actions/runs/4242/artifacts?per_page=100": {
+            "total_count": 1,
+            "artifacts": [report],
+        },
+    }
+    return responses.__getitem__, run, release, jobs, report
+
+
+def test_reset_uses_only_the_report_of_the_original_verified_release_attempt():
+    api, run, _, _, _ = reset_evidence()
+    assert choose_reset_report(api, REPOSITORY, COMMIT, "v1.9.10") == ("4242", "111")
+    with pytest.raises(ValueError, match="conclusion"):
+        choose_run(fake_api(run), REPOSITORY, COMMIT)
+    with pytest.raises(ValueError, match="latest release tag"):
+        choose_reset_report(api, REPOSITORY, COMMIT, "v1.9.9")
+
+
+@pytest.mark.parametrize(
+    ("target", "changes", "message"),
+    [
+        ("run", {"head_branch": "feature"}, "head_branch"),
+        ("release", {"immutable": False}, "release immutable"),
+        ("release", {"published_at": "2026-12-02T01:00:00Z"}, "did not publish"),
+        ("verify", {"conclusion": "failure"}, "amd64"),
+        ("provenance", {"conclusion": "failure"}, "smoke provenance"),
+        ("manual", {"steps": [{"name": "Check", "conclusion": "failure"}]}, "failed steps"),
+        ("report", {"expired": True}, "report expired"),
+        ("report", {"created_at": "2026-12-02T00:01:00Z"}, "verified release attempt"),
+        ("report", {"digest": None}, "integrity record"),
+    ],
+)
+def test_reset_rejects_wrong_producer_or_unverified_artifact(target, changes, message):
+    api, run, release, jobs, report = reset_evidence()
+    targets = {
+        "run": run,
+        "release": release,
+        "verify": jobs[0],
+        "provenance": jobs[-2],
+        "manual": jobs[-1],
+        "report": report,
+    }
+    targets[target].update(changes)
+    with pytest.raises(ValueError, match=message):
+        choose_reset_report(api, REPOSITORY, COMMIT, "v1.9.10")
+
+
+def test_report_reset_stays_explicit_main_only_and_default_off():
+    assert "reset_report_history:" in VERIFY and "default: false" in VERIFY
+    assert "reset-report-history:" not in job(VERIFY, "manual-release")
+    build = job(DOCS, "build")
+    assert 'test "$GITHUB_EVENT_NAME" = workflow_dispatch' in build
+    assert 'test "$GITHUB_REF" = refs/heads/main' in build
+    assert "artifact-ids: ${{ steps.report-run.outputs.artifact-id }}" in build
+    assert "reset-history: ${{ inputs.reset-report-history && 'true' || 'false' }}" in build
 
 
 class TestAddReports:

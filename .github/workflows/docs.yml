@@ -20,6 +20,12 @@ on:
       plan-attempt:
         type: string
         required: true
+      reset-report-history:
+        type: boolean
+        default: false
+      reset-release-tag:
+        type: string
+        default: ''
     outputs:
       pages-commit:
         value: ${{ jobs.build.outputs.pages-commit }}
@@ -73,6 +79,8 @@ jobs:
           EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PLAN_RUN: ${{ inputs.plan-run }}
           PLAN_ATTEMPT: ${{ inputs.plan-attempt }}
+          RESET_REPORT_HISTORY: ${{ inputs.reset-report-history }}
+          RESET_RELEASE_TAG: ${{ inputs.reset-release-tag }}
         run: |
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
@@ -81,6 +89,12 @@ jobs:
           test "$PLAN_RUN" = "$GITHUB_RUN_ID"
           test "$PLAN_ATTEMPT" = "$GITHUB_RUN_ATTEMPT"
           test -n "$MANUAL_VERSION"
+          if [[ "$RESET_REPORT_HISTORY" == true ]]; then
+            test "$GITHUB_REPOSITORY" = Living-Proof-Labs/livingproof-evaluator-scenario
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            test "$GITHUB_REF" = refs/heads/main
+            test "$RESET_RELEASE_TAG" = "v$MANUAL_VERSION"
+          fi
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           python-version: '3.12'
@@ -122,6 +136,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_RUN: ''
           PUBLISH_COMMIT: ${{ inputs.source-commit }}
+          RESET_RELEASE_TAG: ${{ inputs.reset-report-history && inputs.reset-release-tag || '' }}
         run: python3 tools/docs/reports_section.py select-run
       - name: Download the Scenario smoke report
         if: (github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
@@ -130,10 +145,19 @@ jobs:
           name: scenario-smoke-report
           path: artifacts/smoke-report
       - name: Download the Scenario smoke report from the Verify push
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && !inputs.reset-report-history
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: scenario-smoke-report
+          path: artifacts/smoke-report
+          run-id: ${{ steps.report-run.outputs.id }}
+          github-token: ${{ github.token }}
+      - name: Download the exact verified report from the release attempt
+        if: github.event_name == 'workflow_dispatch' && inputs.reset-report-history
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ steps.report-run.outputs.artifact-id }}
+          merge-multiple: true
           path: artifacts/smoke-report
           run-id: ${{ steps.report-run.outputs.id }}
           github-token: ${{ github.token }}
@@ -150,6 +174,7 @@ jobs:
           evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ inputs.source-commit }}/livingproof-evaluator.json
           site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
           upload-artifact: 'false'
+          reset-history: ${{ inputs.reset-report-history && 'true' || 'false' }}
       - name: Add the reports section to the checked manual
         if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
         env:

@@ -18,6 +18,10 @@ on:
         description: Existing published stable release tag (vX.Y.Z) for a current-main Pages retry
         required: true
         type: string
+      reset_report_history:
+        description: Start this released manual's reports from its verified current results only
+        default: false
+        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -140,6 +144,8 @@ jobs:
       version: ${{ needs.version.outputs.semver-version }}
       plan-run: ${{ needs.version.outputs.run-id }}
       plan-attempt: ${{ needs.version.outputs.run-attempt }}
+      reset-report-history: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_report_history }}
+      reset-release-tag: ${{ inputs.release_tag || '' }}
   smoke:
     name: Released Reports Action / Scenario only
     needs: verify
