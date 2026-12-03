@@ -114,6 +114,10 @@ def test_manual_is_built_for_the_planned_version_after_the_smoke():
         "version": "${{ needs.version.outputs.semver-version }}",
         "plan-run": "${{ needs.version.outputs.run-id }}",
         "plan-attempt": "${{ needs.version.outputs.run-attempt }}",
+        "reset-report-history": (
+            "${{ github.event_name == 'workflow_dispatch' && inputs.reset_report_history }}"
+        ),
+        "reset-release-tag": "${{ inputs.release_tag || '' }}",
     }
 
 
@@ -199,7 +203,11 @@ def test_docs_build_installs_and_records_the_planned_version():
         "version",
         "plan-run",
         "plan-attempt",
+        "reset-report-history",
+        "reset-release-tag",
     ]
+    assert "reset-report-history:\n        type: boolean\n        default: false" in inputs
+    assert "reset-release-tag:\n        type: string\n        default: ''" in inputs
     build_job = job(DOCS, "build")
     assert mapping(build_job, "env") == {
         "SOURCE_SHA": "${{ inputs.source-commit }}",
