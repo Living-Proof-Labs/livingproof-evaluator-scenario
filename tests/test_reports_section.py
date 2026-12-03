@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
+import zipfile
 
 import pytest
 
@@ -18,6 +21,7 @@ from reports_section import (  # noqa: E402
     add_reports,
     choose_reset_report,
     choose_run,
+    fetch_reset_report,
     place_thresholds,
 )
 
@@ -206,7 +210,11 @@ def reset_evidence():
 
 def test_reset_uses_only_the_report_of_the_original_verified_release_attempt():
     api, run, _, _, _ = reset_evidence()
-    assert choose_reset_report(api, REPOSITORY, COMMIT, "v1.9.10") == ("4242", "111")
+    assert choose_reset_report(api, REPOSITORY, COMMIT, "v1.9.10") == (
+        "4242",
+        "111",
+        "sha256:" + "c" * 64,
+    )
     with pytest.raises(ValueError, match="conclusion"):
         choose_run(fake_api(run), REPOSITORY, COMMIT)
     with pytest.raises(ValueError, match="latest release tag"):
@@ -248,8 +256,59 @@ def test_report_reset_stays_explicit_main_only_and_default_off():
     build = job(DOCS, "build")
     assert 'test "$GITHUB_EVENT_NAME" = workflow_dispatch' in build
     assert 'test "$GITHUB_REF" = refs/heads/main' in build
-    assert "artifact-ids: ${{ steps.report-run.outputs.artifact-id }}" in build
+    assert "REPORT_ARTIFACT_ID: ${{ steps.report-run.outputs.artifact-id }}" in build
+    assert "REPORT_ARTIFACT_DIGEST: ${{ steps.report-run.outputs.artifact-digest }}" in build
+    assert "download-reset-report artifacts/smoke-report" in build
     assert "reset-history: ${{ inputs.reset-report-history && 'true' || 'false' }}" in build
+
+
+def original_report_zip(extra=None):
+    destination = io.BytesIO()
+    with zipfile.ZipFile(destination, "w") as archive:
+        archive.writestr("unitree-g1/stock/report.json", "{}")
+        archive.writestr("unitree-g1/stock/report.html", "<p>current</p>")
+        if extra:
+            archive.writestr(extra, "bad")
+    return destination.getvalue()
+
+
+def download_bytes(payload):
+    def download(url, token, compressed):
+        assert url == f"https://api.github.com/repos/{REPOSITORY}/actions/artifacts/111/zip"
+        assert token == "fake-token"
+        compressed.write_bytes(payload)
+        return hashlib.sha256(payload).hexdigest()
+
+    return download
+
+
+def test_reset_checks_original_zip_digest_before_unpacking_and_uses_flat_layout(tmp_path):
+    root = tmp_path / "smoke-report"
+    payload = original_report_zip()
+    digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+    with pytest.raises(ValueError, match="ZIP digest mismatch"):
+        fetch_reset_report(
+            download_bytes(b"not a ZIP"), REPOSITORY, "111", digest, "fake-token", root
+        )
+    assert not root.exists()
+    fetch_reset_report(download_bytes(payload), REPOSITORY, "111", digest, "fake-token", root)
+    assert (root / "unitree-g1/stock/report.json").read_text() == "{}"
+    assert (root / "unitree-g1/stock/report.html").read_text() == "<p>current</p>"
+
+
+@pytest.mark.parametrize("name", ["../escape", "/absolute", "unitree-g1//stock/extra", "symlink"])
+def test_reset_rejects_an_authentic_but_unsafe_zip_without_leaving_output(tmp_path, name):
+    root = tmp_path / "smoke-report"
+    extra = zipfile.ZipInfo(name)
+    if name == "symlink":
+        extra.create_system = 3
+        extra.external_attr = (stat.S_IFLNK | 0o777) << 16
+    payload = original_report_zip(extra)
+    digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+    with pytest.raises(ValueError, match="Unsafe"):
+        fetch_reset_report(download_bytes(payload), REPOSITORY, "111", digest, "fake-token", root)
+    assert not root.exists()
+    assert not (tmp_path / "escape").exists()
 
 
 class TestAddReports:

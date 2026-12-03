@@ -2,6 +2,7 @@
 """Choose the Verify run a manual publishes reports from, and add them to the site.
 
     python tools/docs/reports_section.py select-run
+    python tools/docs/reports_section.py download-reset-report artifacts/smoke-report
     python tools/docs/reports_section.py place-thresholds artifacts/smoke-report
     python tools/docs/reports_section.py add-reports artifacts/site
 
@@ -19,11 +20,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import sys
+import tempfile
 import urllib.request
+import zipfile
 from datetime import datetime
 
 WORKFLOW_PATH = ".github/workflows/verify.yml"
@@ -162,7 +166,8 @@ def choose_reset_report(api, repository, commit, tag):
     artifact_id = str(report.get("id"))
     if not RUN_ID.fullmatch(artifact_id):
         raise ValueError("Reset needs a numeric smoke report artifact ID")
-    if not re.fullmatch(r"sha256:[0-9a-f]{64}", report.get("digest") or ""):
+    digest = report.get("digest") or ""
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
         raise ValueError("The exact smoke report has no GitHub SHA-256 integrity record")
     _expect("report expired", report.get("expired"), False)
     producer = report.get("workflow_run") or {}
@@ -177,7 +182,62 @@ def choose_reset_report(api, repository, commit, tag):
     created = _time(report.get("created_at"))
     if not _time(collect.get("started_at")) <= created <= _time(provenance.get("started_at")):
         raise ValueError("The smoke report does not belong to the verified release attempt")
-    return run_id, artifact_id
+    return run_id, artifact_id, digest
+
+
+def fetch_reset_report(download, repository, artifact_id, digest, token, destination):
+    """Verify original ZIP bytes before staging the Actions archive at its native root."""
+    if (
+        repository != "Living-Proof-Labs/livingproof-evaluator-scenario"
+        or not RUN_ID.fullmatch(artifact_id)
+        or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
+    ):
+        raise ValueError("Invalid artifact identity or expected digest")
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists() or destination.is_symlink():
+        raise ValueError("Reset report destination must not already exist")
+    with tempfile.TemporaryDirectory(
+        prefix=".scenario-reset-", dir=destination.parent
+    ) as directory:
+        temporary = Path(directory)
+        compressed = temporary / "original.zip"
+        root = temporary / "report"
+        root.mkdir()
+        url = f"https://api.github.com/repos/{repository}/actions/artifacts/{artifact_id}/zip"
+        if "sha256:" + download(url, token, compressed) != digest:
+            raise ValueError("Original report ZIP digest mismatch")
+        with zipfile.ZipFile(compressed) as archive:
+            entries = archive.infolist()
+            if not 0 < len(entries) <= 10000 or sum(e.file_size for e in entries) > 128 * 1024**2:
+                raise ValueError("Original report ZIP exceeds extraction bounds")
+            seen = set()
+            for entry in entries:
+                name = entry.orig_filename.rstrip("/") if entry.is_dir() else entry.orig_filename
+                path = PurePosixPath(name)
+                mode = stat.S_IFMT(entry.external_attr >> 16)
+                if (
+                    path.is_absolute()
+                    or ".." in path.parts
+                    or "\\" in name
+                    or "\0" in name
+                    or name in ("", ".")
+                    or str(path) != name
+                    or path in seen
+                    or mode not in (0, stat.S_IFDIR if entry.is_dir() else stat.S_IFREG)
+                ):
+                    raise ValueError("Unsafe or duplicate original report ZIP path")
+                seen.add(path)
+                target = root / path
+                if entry.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.open(entry) as source, target.open("xb") as output:
+                        shutil.copyfileobj(source, output)
+        if not any(root.glob("*/*/report.json")):
+            raise ValueError("Original report ZIP has no report at its native root")
+        root.rename(destination)
 
 
 def add_reports(html, reports, required=False):
@@ -261,6 +321,23 @@ def place_thresholds(runs):
 
 
 def main(argv):
+    if len(argv) == 2 and argv[0] == "download-reset-report":
+        from reports_backup import download
+        from reports_restore import SiteError
+
+        env = os.environ
+        try:
+            fetch_reset_report(
+                download,
+                env["GITHUB_REPOSITORY"],
+                env["REPORT_ARTIFACT_ID"],
+                env["REPORT_ARTIFACT_DIGEST"],
+                env["GITHUB_TOKEN"],
+                argv[1],
+            )
+        except (OSError, ValueError, zipfile.BadZipFile, SiteError) as error:
+            raise SystemExit(str(error)) from None
+        return
     if len(argv) == 2 and argv[0] == "place-thresholds":
         try:
             for target in place_thresholds(argv[1]):
@@ -281,7 +358,8 @@ def main(argv):
         return
     if argv != ["select-run"]:
         raise SystemExit(
-            "usage: reports_section.py select-run | place-thresholds RUNS_DIR | "
+            "usage: reports_section.py select-run | download-reset-report RUNS_DIR | "
+            "place-thresholds RUNS_DIR | "
             "add-reports SITE_DIR"
         )
     env = os.environ
@@ -291,7 +369,7 @@ def main(argv):
         commit = env["PUBLISH_COMMIT"]
         tag = env.get("RESET_RELEASE_TAG")
         if tag:
-            run_id, artifact_id = choose_reset_report(api, repository, commit, tag)
+            run_id, artifact_id, digest = choose_reset_report(api, repository, commit, tag)
         else:
             run_id = choose_run(api, repository, commit, env.get("EVENT_RUN", ""))
             artifact_id = None
@@ -300,7 +378,7 @@ def main(argv):
     with open(env["GITHUB_OUTPUT"], "a") as output:
         output.write(f"id={run_id}\n")
         if artifact_id:
-            output.write(f"artifact-id={artifact_id}\n")
+            output.write(f"artifact-id={artifact_id}\nartifact-digest={digest}\n")
     print(f"Publishing the reports of Verify run {run_id}")
 
 

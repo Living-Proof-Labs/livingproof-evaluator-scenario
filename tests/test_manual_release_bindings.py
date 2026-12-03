@@ -212,6 +212,26 @@ def test_the_plan_binds_to_the_exact_checkout_run_and_attempt(tmp_path):
         assert bash(script, tmp_path, plan_env(head, **changes)).returncode != 0, label
 
 
+def test_reset_plan_requires_an_explicit_current_main_retry_at_the_planned_tag(tmp_path):
+    script = run_script(job(DOCS, "build"), PLAN_STEP)
+    head = git_repo(tmp_path)
+    reset = {
+        "RESET_REPORT_HISTORY": "true",
+        "RESET_RELEASE_TAG": "v1.7.1",
+        "GITHUB_REPOSITORY": "Living-Proof-Labs/livingproof-evaluator-scenario",
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_REF": "refs/heads/main",
+    }
+    assert bash(script, tmp_path, plan_env(head, **reset)).returncode == 0
+    for key, wrong in (
+        ("RESET_RELEASE_TAG", "v1.7.0"),
+        ("GITHUB_REPOSITORY", "someone/fork"),
+        ("GITHUB_EVENT_NAME", "push"),
+        ("GITHUB_REF", "refs/heads/feature"),
+    ):
+        assert bash(script, tmp_path, plan_env(head, **{**reset, key: wrong})).returncode != 0
+
+
 PACKAGE_STEP = "Package Pages from the verified source"
 
 

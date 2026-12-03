@@ -89,7 +89,7 @@ jobs:
           test "$PLAN_RUN" = "$GITHUB_RUN_ID"
           test "$PLAN_ATTEMPT" = "$GITHUB_RUN_ATTEMPT"
           test -n "$MANUAL_VERSION"
-          if [[ "$RESET_REPORT_HISTORY" == true ]]; then
+          if [[ "${RESET_REPORT_HISTORY:-false}" == true ]]; then
             test "$GITHUB_REPOSITORY" = Living-Proof-Labs/livingproof-evaluator-scenario
             test "$GITHUB_EVENT_NAME" = workflow_dispatch
             test "$GITHUB_REF" = refs/heads/main
@@ -152,15 +152,26 @@ jobs:
           path: artifacts/smoke-report
           run-id: ${{ steps.report-run.outputs.id }}
           github-token: ${{ github.token }}
-      - name: Download the exact verified report from the release attempt
+      - name: Check out the pinned shared artifact transport
         if: github.event_name == 'workflow_dispatch' && inputs.reset-report-history
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          artifact-ids: ${{ steps.report-run.outputs.artifact-id }}
-          merge-multiple: true
-          path: artifacts/smoke-report
-          run-id: ${{ steps.report-run.outputs.id }}
-          github-token: ${{ github.token }}
+          repository: Living-Proof-Labs/verification-reports-action
+          ref: dd2455e0f83b0374602f3825a2013570d0563c9c # v6.1.2
+          persist-credentials: false
+          path: .report-artifact-transport
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            src/reports_backup.py
+            src/reports_restore.py
+      - name: Verify and extract the exact report ZIP from the release attempt
+        if: github.event_name == 'workflow_dispatch' && inputs.reset-report-history
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPORT_ARTIFACT_ID: ${{ steps.report-run.outputs.artifact-id }}
+          REPORT_ARTIFACT_DIGEST: ${{ steps.report-run.outputs.artifact-digest }}
+          PYTHONPATH: ${{ github.workspace }}/.report-artifact-transport/src
+        run: python3 tools/docs/reports_section.py download-reset-report artifacts/smoke-report
       - name: Place the thresholds the report cites under media
         if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
         run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
