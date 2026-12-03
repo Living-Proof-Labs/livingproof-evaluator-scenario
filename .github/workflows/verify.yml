@@ -159,7 +159,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@6a34189cbf6d785e0cae376a39b91ea202b5feb6 # v4.1.1
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@d5d12b383e960ef3bbf4604600c17bbe93b7d4a1 # v6.1.4
     with:
       definitions: tests/consumer/*.toml
       # The robot under test is the pinned G1 (the peeled commit of livingproof-unitree-g1
@@ -238,11 +238,10 @@ jobs:
           path: artifacts/smoke-report
       - name: Place the thresholds the report cites under media
         run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
-      - uses: Living-Proof-Labs/verification-reports-action/site@6a34189cbf6d785e0cae376a39b91ea202b5feb6 # v4.1.1
+      - uses: Living-Proof-Labs/verification-reports-action/site@d5d12b383e960ef3bbf4604600c17bbe93b7d4a1 # v6.1.4
         with:
           runs-dir: artifacts/smoke-report
           output-dir: artifacts/reports-site/reports
-          evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ github.event.pull_request.head.sha || github.sha }}/livingproof-evaluator.json
           restore-history: 'false'
           site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
   verification-gate:

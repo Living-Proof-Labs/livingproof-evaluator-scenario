@@ -495,6 +495,15 @@ def test_docs_and_verify_use_the_same_action_release():
     assert len({pin[1] for pin in pins}) == 1
 
 
+def test_only_the_report_workflow_receives_the_evaluator_declaration():
+    # Action v6 site consumes rendered reports, not evaluator declarations.
+    for text, name in ((DOCS, "build"), (VERIFY, "reports-site")):
+        assert not re.search(r"^\s+evaluators:", job(text, name), flags=re.MULTILINE)
+    assert re.search(
+        r"^\s+evaluators: .+/livingproof-evaluator.json$", job(VERIFY, "smoke"), flags=re.MULTILINE
+    )
+
+
 def test_reports_site_job_proves_the_smoke_can_be_published():
     site_job = job(VERIFY, "reports-site")
     assert "needs: smoke-proof" in site_job
