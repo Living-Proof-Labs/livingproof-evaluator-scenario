@@ -116,7 +116,7 @@ jobs:
       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.15.0
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.16.0
     with:
       replay-tag: ${{ inputs.release_tag || '' }}
   manual:
@@ -288,7 +288,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.15.0
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.16.0
   manual-release:
     # Release-first (#91): the Pages manual for the release's version and commit,
     # built only when this push published tag v<version> at github.sha.
