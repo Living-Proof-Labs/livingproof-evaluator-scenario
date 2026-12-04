@@ -13,6 +13,8 @@ class Page(HTMLParser):
         self.ids = set()
         self.links = []
         self.brand = False
+        self._skip = 0
+        self.visible = []
         self.feed(path.read_text())
 
     def handle_starttag(self, tag, attributes):
@@ -25,6 +27,16 @@ class Page(HTMLParser):
         if tag == "link" and attrs.get("href", "").endswith("assets/brand.css"):
             self.brand = True
         assert attrs.get("data-md-color-primary") != "indigo", "Unexpected stock palette"
+        if tag in ("script", "style"):
+            self._skip += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.visible.append(data)
 
 
 root = Path("artifacts/site").resolve()
@@ -50,4 +62,13 @@ for path, page in pages.items():
     assert reports_url in page.links, f"{path.name}: missing reports link {reports_url}"
 
 assert (root / "build.json").is_file(), "Missing source identity"
+
+COMMIT_SHA = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
+visible_shas = {
+    path.name: COMMIT_SHA.findall("".join(page.visible))
+    for path, page in pages.items()
+    if COMMIT_SHA.findall("".join(page.visible))
+}
+assert not visible_shas, f"Commit SHAs must not appear in visible manual text: {visible_shas}"
+
 print(f"PASS: {len(pages)} HTML pages; local links/fragments and brand verified")
