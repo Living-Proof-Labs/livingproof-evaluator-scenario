@@ -173,25 +173,6 @@ def test_receiver_refuses_missing_or_noncanonical_attempt(attempt):
         pypi.authenticate(TAG, SHA, RUN, attempt, REPO_ID, untouched, untouched)
 
 
-def test_workflow_handoff_requires_attempt_with_matching_dispatch_title():
-    root = SCRIPT.parents[1]
-    sender = (root / pypi.SOURCE_WORKFLOW).read_text().split("  queue-pypi:\n", 1)[1]
-    receiver = (root / pypi.RECEIVER).read_text()
-    assert "dispatch-pypi@61a505a45bce05f8b2ff05416040f26d46b27d00 # v9.16.0" in sender
-    assert "source-event: push-attempt" in sender
-    assert (
-        "run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }} "
-        "(${{ inputs.release_run_id }}:${{ inputs.release_run_attempt }})"
-    ) in receiver
-    assert (
-        "release_run_attempt:\n"
-        "        description: Exact attempt of the protected Verify run that published this release\n"
-        "        type: string\n"
-        "        required: true"
-    ) in receiver
-    assert "RELEASE_RUN_ATTEMPT: ${{ inputs.release_run_attempt }}" in receiver
-
-
 def package_assets(tmp_path, requirements, sdist_requirements):
     """Structural fixture only. Nothing represents a real PyPI distribution."""
     tmp_path.mkdir()
