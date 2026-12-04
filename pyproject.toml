@@ -15,7 +15,7 @@ dependencies = [
 dev = [
     "jsonschema==4.26.0",
     "livingproof-evaluator==1.16.8",
-    "pytest==8.4.2",
+    "pytest==9.0.3",
     "ruff==0.14.2",
 ]
 
