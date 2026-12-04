@@ -2,21 +2,19 @@
 
 `task test` runs the existing pytest suite. It includes stored G1 fixture parity,
 result serialization tests, and a check that each result `write_run` emits
-validates against the [livingproof-evaluator v1.0.0 result
-schema](https://github.com/Living-Proof-Labs/livingproof-evaluator/commit/9b865bc530a09d763e62cf602b35b5bb57232c0b).
-Those schema files are byte copies
-under `tests/fixtures/livingproof-evaluator-v1.0.0/`, and `PROVENANCE.json`
-there records each file's sha256. A passing test can confirm detection of a
-failed capability; test success and robot capability verdicts are separate.
+validates against the result schema of the installed `livingproof-evaluator`
+package. A passing test can confirm detection of a failed capability; test
+success and robot capability verdicts are separate.
 
-`task test` also validates `livingproof-evaluator.json` against the
-[livingproof-evaluator v1.13.0 implementation
-schema](https://github.com/Living-Proof-Labs/livingproof-evaluator/commit/109f25cbe83ad0f01f6f773737c10e7fb5092dec).
-Those schema files are byte copies
-under `tests/fixtures/livingproof-evaluator-v1.13.0/`, and `PROVENANCE.json`
-there records each file's sha256. The pin is that tag. A test runs
-the descriptor's trial command on the stored walk-hallway fixture and checks
-the result against the v1.0.0 result schema.
+`task test` also validates `livingproof-evaluator.json` against the implementation
+schema of that package. A test runs the descriptor's trial command on the stored
+walk-hallway fixture and checks the result against the result schema.
+
+The schemas are not copied into this repository and nothing fetches them. They
+come from `livingproof-evaluator`, a development dependency in `pyproject.toml`
+that is locked in `uv.lock`; its `livingproof_evaluator_schema.SCHEMA_ROOT` is the
+directory the tests read, offline. A contract upgrade is a Renovate update of that
+dependency, and the tests then run against the new schemas.
 
 The result schema requires `evaluator.version` to be semantic versioning.
 A commit that is a release tag produces a version such as `1.2.0`, and the

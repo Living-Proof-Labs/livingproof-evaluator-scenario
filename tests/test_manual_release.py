@@ -43,7 +43,8 @@ def test_authored_manual_pages_name_versions_not_commit_shas():
         raw = (ROOT / name).read_text()
         visible = _visible_markdown(raw)
         assert not COMMIT_SHA.findall(visible), name
-        assert COMMIT_SHA.findall(raw), name
+    # contribute.md links to a pinned commit; verification.md no longer links to any.
+    assert COMMIT_SHA.findall((ROOT / "docs/contribute.md").read_text())
 
 
 def job(text, name):

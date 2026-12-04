@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The declared commands expand the catalog-root conditionals only when a root is given.
 
-livingproof-evaluator v1.13.0 makes {specs_root} and {worlds_root} optional: a consumer with
+The livingproof-evaluator contract makes {specs_root} and {worlds_root} optional: a consumer with
 no checkout leaves the input out and the conditional drops. This checks the expanded argv of
 both declared commands for every combination of the two roots, that the media command never
 carries --world, and that the declared commands run end to end with and without the roots.
@@ -88,7 +88,7 @@ def test_media_expands_without_a_world_input() -> None:
 
 def _corner_with_speed(tmp_path: Path) -> Path:
     # As in the declared media test: the stored corner plan has no speed, and a recorded
-    # 0.5 m/s lets time_limit resolve inside the v1.0.0 result schema this suite pins.
+    # 0.5 m/s lets time_limit resolve inside the result schema.
     run = tmp_path / "corner-run"
     shutil.copytree(CORNER_MANIFEST.parent, run)
     manifest = run / CORNER_MANIFEST.name

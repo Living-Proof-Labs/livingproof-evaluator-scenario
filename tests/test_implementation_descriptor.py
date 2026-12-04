@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The implementation descriptor ``livingproof-evaluator.json`` (issue 60).
 
-The schema copies under ``tests/fixtures/livingproof-evaluator-v1.13.0`` are livingproof-evaluator
-v1.13.0, commit ``109f25cbe83ad0f01f6f773737c10e7fb5092dec``. The pin is that tag and commit.
+The descriptor and the results are validated against the schemas of the installed
+``livingproof-evaluator`` package (``tests/evaluator_contract.py``), not against copied trees.
 
-The trial and media commands are the ones livingproof-evaluator v1.13.0 shows for this package:
+The trial and media commands are the ones livingproof-evaluator shows for this package:
 optional ``{specs_root}`` and ``{worlds_root}`` conditionals on both, and no ``--world {world}``
 on the media run. Exit 0 writes results. Exit 1 is a refusal or an uncaught crash, and the
 descriptor maps that code to ``refused``. Exit 2 is an argparse usage error and is not listed,
@@ -13,38 +13,28 @@ so it is a failure. This issue does not ask for a separate refusal code.
 
 from __future__ import annotations
 
-import hashlib
 import importlib.metadata
 import importlib.util
 import json
-import os
 import re
 import subprocess
 import sys
 import tomllib
-from functools import lru_cache
 from pathlib import Path
 
-import pytest
-from github_fetch import fetch
-from jsonschema import Draft202012Validator
+from evaluator_contract import implementation_validator, result_validator
 from packaging.specifiers import SpecifierSet
-from referencing import Registry, Resource
 
 from livingproof_evaluator_scenario.result import DISTRIBUTION, EVALUATOR_ID
 from test_media_run import IDENTITY
 
 ROOT = Path(__file__).resolve().parents[1]
 DESCRIPTOR = ROOT / "livingproof-evaluator.json"
-SCHEMA = ROOT / "tests" / "fixtures" / "livingproof-evaluator-v1.13.0"
-RESULT_SCHEMA = ROOT / "tests" / "fixtures" / "livingproof-evaluator-v1.0.0"
 STOCK = ROOT / "tests" / "fixtures" / "run-43159586597" / "stock" / "manifest.json"
 README = ROOT / "README.md"
 GUIDE = ROOT / "docs" / "guide.md"
 INDEX = ROOT / "docs" / "index.md"
 VERIFICATION = ROOT / "docs" / "verification.md"
-PIN_COMMIT = "109f25cbe83ad0f01f6f773737c10e7fb5092dec"
-PIN_TAG = "v1.13.0"
 DECLARATION = "Living-Proof-Labs/livingproof-evaluator-scenario@<vX.Y.Z>/livingproof-evaluator.json"
 SPECS_IF = {"if": "specs_root", "then": ["--specs-root", "{specs_root}"]}
 WORLDS_IF = {"if": "worlds_root", "then": ["--worlds-root", "{worlds_root}"]}
@@ -68,9 +58,6 @@ MEDIA_ARGUMENTS = [
 ]
 LIMITS = {"time_limit": 27.0, "lateral_limit": 0.49, "half_width": 0.75, "fall_height": 0.5}
 TOKEN = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
-TAG = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
-COMMIT = re.compile(r"^[0-9a-f]{40}$")
-SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _SEMVER = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
@@ -87,14 +74,6 @@ def _descriptor() -> dict:
     return _load(DESCRIPTOR)
 
 
-def _pin() -> dict:
-    return _load(SCHEMA / "PROVENANCE.json")
-
-
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def _tokens(value) -> list[str]:
     found: list[str] = []
     if isinstance(value, str):
@@ -108,21 +87,8 @@ def _tokens(value) -> list[str]:
     return found
 
 
-def _registry() -> tuple[dict, Registry]:
-    resources = []
-    schema = None
-    for name in ("implementation.schema.json", "defs.schema.json"):
-        contents = _load(SCHEMA / "schema" / name)
-        resources.append((contents["$id"], Resource.from_contents(contents)))
-        if name == "implementation.schema.json":
-            schema = contents
-    assert schema is not None
-    return schema, Registry().with_resources(resources)
-
-
 def _errors(instance: dict) -> list:
-    schema, registry = _registry()
-    return list(Draft202012Validator(schema, registry=registry).iter_errors(instance))
+    return list(implementation_validator().iter_errors(instance))
 
 
 def _fill(text: str, values: dict[str, str]) -> str:
@@ -182,20 +148,9 @@ def _trial(manifest: Path, thresholds: Path, out: Path) -> subprocess.CompletedP
     )
 
 
-@lru_cache(maxsize=1)
-def _result_validator():
-    provenance = _load(RESULT_SCHEMA / "PROVENANCE.json")
-    resources = []
-    for name in provenance["files"]:
-        contents = _load(RESULT_SCHEMA / "schema" / name)
-        resources.append((contents["$id"], Resource.from_contents(contents)))
-    schema = _load(RESULT_SCHEMA / "schema" / "evaluator-result.schema.json")
-    return Draft202012Validator(schema, registry=Registry().with_resources(resources))
-
-
 def _schema_errors(document: dict) -> list[str]:
     errors = sorted(
-        _result_validator().iter_errors(document), key=lambda error: list(error.absolute_path)
+        result_validator().iter_errors(document), key=lambda error: list(error.absolute_path)
     )
     return [
         f"{'/'.join(map(str, error.absolute_path)) or '<root>'}: {error.message}"
@@ -229,56 +184,13 @@ def _assert_results(out: Path) -> None:
         _assert_result_document(_load(path))
 
 
-def test_the_shipped_descriptor_validates_against_the_v1_13_0_schema() -> None:
+def test_the_shipped_descriptor_validates_against_the_installed_schema() -> None:
     assert DESCRIPTOR.is_file()
     descriptor = _descriptor()
     assert _errors(descriptor) == []
     assert _errors({**descriptor, "note": "not in the schema"})
     other_major = {**descriptor, "result": "livingproof-evaluator-result/2.0.0"}
     assert _errors(other_major)
-
-
-def test_the_schema_copies_are_livingproof_evaluator_v1_13_0() -> None:
-    pin = _pin()
-    assert pin["repository"] == "Living-Proof-Labs/livingproof-evaluator"
-    assert pin["tag"] == PIN_TAG
-    assert pin["commit"] == PIN_COMMIT
-    assert TAG.fullmatch(pin["tag"])
-    assert COMMIT.fullmatch(pin["commit"])
-    pinned = set()
-    for rel, meta in pin["files"].items():
-        assert SHA256.fullmatch(meta["sha256"])
-        fixture = SCHEMA / rel
-        assert _sha(fixture) == meta["sha256"]
-        pinned.add(fixture.relative_to(SCHEMA / "schema").as_posix())
-    present = {
-        path.relative_to(SCHEMA / "schema").as_posix()
-        for path in (SCHEMA / "schema").rglob("*")
-        if path.is_file()
-    }
-    assert present == pinned
-
-
-@pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
-def test_the_schema_pin_matches_the_v1_13_0_release() -> None:
-    pin = _pin()
-    ref = json.loads(
-        fetch(f"https://api.github.com/repos/{pin['repository']}/git/refs/tags/{pin['tag']}")
-    )
-    obj = ref["object"]
-    if obj["type"] == "tag":
-        tag = json.loads(
-            fetch(f"https://api.github.com/repos/{pin['repository']}/git/tags/{obj['sha']}")
-        )
-        assert tag["object"]["type"] == "commit"
-        peeled = tag["object"]["sha"]
-    else:
-        assert obj["type"] == "commit"
-        peeled = obj["sha"]
-    assert peeled == pin["commit"]
-    for rel, meta in pin["files"].items():
-        url = f"https://raw.githubusercontent.com/{pin['repository']}/{pin['commit']}/{rel}"
-        assert hashlib.sha256(fetch(url)).hexdigest() == meta["sha256"]
 
 
 def test_kind_is_scenario() -> None:
@@ -381,7 +293,7 @@ def test_the_declared_media_command_writes_a_schema_valid_result(tmp_path: Path)
 
     manifest, media_dir = _corner_run(tmp_path)
     # The stored corner plan has no speed; a numeric one lets time_limit resolve
-    # so the result stays inside the v1.0.0 result schema this file pins.
+    # so the result stays inside the result schema.
     recorded = _load(manifest)
     recorded["plan"]["command_speed"] = 0.5
     manifest.write_text(json.dumps(recorded), encoding="utf-8")
@@ -444,11 +356,3 @@ def test_a_usage_error_exits_2_and_is_a_failure() -> None:
 def test_the_manual_names_the_descriptor_declaration() -> None:
     for path in (README, GUIDE, INDEX):
         assert DECLARATION in path.read_text(encoding="utf-8")
-
-
-def test_the_manual_names_the_pinned_release() -> None:
-    pin = _pin()
-    for path in (README, VERIFICATION):
-        text = path.read_text(encoding="utf-8")
-        assert pin["tag"] in text
-        assert pin["commit"] in text

@@ -13,11 +13,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from functools import lru_cache
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
-from referencing import Registry, Resource
+from evaluator_contract import result_validator
 
 from livingproof_evaluator_scenario.result import (
     THRESHOLDS_FILENAME,
@@ -28,7 +26,6 @@ from livingproof_evaluator_scenario.result import (
 
 FIXTURES = Path(__file__).parent / "fixtures" / "run-43159586597"
 STORED = Path(__file__).parent / "fixtures" / "lpv-run-43402628666"
-SCHEMA = Path(__file__).parent / "fixtures" / "livingproof-evaluator-v1.0.0"
 MANIFEST = FIXTURES / "playground" / "manifest.json"
 WHEN = "2026-11-12T05:11:41Z"
 LIMITS = {"time_limit": 27.0, "lateral_limit": 0.49, "half_width": 0.75, "fall_height": 0.5}
@@ -67,17 +64,6 @@ def _file_errors(directory: Path) -> list[str]:
                 f"thresholds.json mismatch: cited sha256 {cited['sha256']} != file sha256 {actual}"
             )
     return errors
-
-
-@lru_cache(maxsize=1)
-def _validator():
-    provenance = json.loads((SCHEMA / "PROVENANCE.json").read_text(encoding="utf-8"))
-    resources = []
-    for name in provenance["files"]:
-        contents = json.loads((SCHEMA / "schema" / name).read_text(encoding="utf-8"))
-        resources.append((contents["$id"], Resource.from_contents(contents)))
-    schema = json.loads((SCHEMA / "schema" / "evaluator-result.schema.json").read_text())
-    return Draft202012Validator(schema, registry=Registry().with_resources(resources))
 
 
 def test_the_cited_digest_matches_the_written_file_and_fails_when_that_file_is_altered(
@@ -173,7 +159,7 @@ def test_stored_results_without_a_thresholds_input_still_match_the_contract_sche
             "manifest",
         ]
         errors = sorted(
-            _validator().iter_errors(document), key=lambda error: list(error.absolute_path)
+            result_validator().iter_errors(document), key=lambda error: list(error.absolute_path)
         )
         assert [error.message for error in errors] == [], path.name
 
