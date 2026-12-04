@@ -118,7 +118,7 @@ jobs:
       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.18.4
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.18.5
     with:
       replay-tag: ${{ inputs.release_tag || '' }}
   manual:
@@ -292,7 +292,7 @@ jobs:
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.18.4
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.18.5
     with:
       draft-release: true
   package-release:
@@ -368,7 +368,7 @@ jobs:
           printf '%s  SHA256SUMS\n' "$CHECKSUM_DIGEST" | sha256sum --check --strict
           sha256sum --check --strict SHA256SUMS
       - name: Publish verified distributions and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@646c9c8e0fb839567e9fe90a78a9f31ff226eb97 # v9.18.4
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@179c230099dc0a8516802ca2fd67f466c2a05818 # v9.18.5
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -398,7 +398,7 @@ jobs:
       group: scenario-pypi-queue-${{ github.sha }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@646c9c8e0fb839567e9fe90a78a9f31ff226eb97 # v9.18.4
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@179c230099dc0a8516802ca2fd67f466c2a05818 # v9.18.5
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
