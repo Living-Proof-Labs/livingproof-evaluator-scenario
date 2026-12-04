@@ -4,17 +4,15 @@
 The same observation and manifest with different limits produce different
 threshold digests. Identical limits produce byte-identical threshold files
 and byte-identical result files. Written results are checked against the
-livingproof-evaluator v1.0.0 result schema.
+livingproof-evaluator result schema of the installed package.
 """
 
 import hashlib
 import json
 import re
-from functools import lru_cache
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
-from referencing import Registry, Resource
+from evaluator_contract import result_validator
 
 from livingproof_evaluator_scenario.__main__ import main
 from livingproof_evaluator_scenario.compat.recorded import (
@@ -33,7 +31,6 @@ from livingproof_evaluator_scenario.result import (
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "run-43159586597"
-SCHEMA = Path(__file__).parent / "fixtures" / "livingproof-evaluator-v1.0.0"
 WHEN = "2026-11-12T05:11:41Z"
 MANIFEST = FIXTURES / "playground" / "manifest.json"
 LIMITS = {"time_limit": 27.0, "lateral_limit": 0.49, "half_width": 0.75, "fall_height": 0.5}
@@ -87,28 +84,10 @@ def _canonical_limits() -> bytes:
     return (text + "\n").encode("utf-8")
 
 
-def test_schema_copies_match_the_v1_0_0_provenance():
-    provenance = json.loads((SCHEMA / "PROVENANCE.json").read_text(encoding="utf-8"))
-    assert provenance["repository"] == "Living-Proof-Labs/livingproof-evaluator"
-    assert provenance["tag"] == "v1.0.0"
-    assert provenance["commit"] == "9b865bc530a09d763e62cf602b35b5bb57232c0b"
-    for name, meta in provenance["files"].items():
-        assert _sha(SCHEMA / "schema" / name) == meta["sha256"], name
-
-
-@lru_cache(maxsize=1)
-def _validator():
-    provenance = json.loads((SCHEMA / "PROVENANCE.json").read_text(encoding="utf-8"))
-    resources = []
-    for name in provenance["files"]:
-        contents = json.loads((SCHEMA / "schema" / name).read_text(encoding="utf-8"))
-        resources.append((contents["$id"], Resource.from_contents(contents)))
-    schema = json.loads((SCHEMA / "schema" / "evaluator-result.schema.json").read_text())
-    return Draft202012Validator(schema, registry=Registry().with_resources(resources))
-
-
 def _schema_errors(document) -> list[str]:
-    errors = sorted(_validator().iter_errors(document), key=lambda error: list(error.absolute_path))
+    errors = sorted(
+        result_validator().iter_errors(document), key=lambda error: list(error.absolute_path)
+    )
     return [
         f"{'/'.join(map(str, error.absolute_path)) or '<root>'}: {error.message}"
         for error in errors
