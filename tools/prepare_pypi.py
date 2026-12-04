@@ -24,6 +24,10 @@ ID = re.compile(r"[1-9][0-9]{0,19}")
 SHA = re.compile(r"[a-f0-9]{40}")
 TAG = re.compile(r"v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+# GitHub can report a finished job with an empty step list for minutes (#123).
+STEPS_WAIT_ENV = "PYPI_JOB_STEPS_WAIT_SECONDS"
+STEPS_WAIT_DEFAULT = 300.0
+STEPS_POLL_SECONDS = 10
 
 
 def require(value, message):
@@ -53,8 +57,27 @@ def successful(item):
     return item.get("status") == "completed" and item.get("conclusion") == "success"
 
 
+def steps_wait_seconds(value=None):
+    text = os.environ.get(STEPS_WAIT_ENV, "") if value is None else str(value)
+    try:
+        seconds = float(text) if text else STEPS_WAIT_DEFAULT
+    except ValueError:
+        seconds = -1.0
+    require(0 <= seconds <= 600, f"{STEPS_WAIT_ENV} must be between 0 and 600 seconds")
+    return seconds
+
+
 def authenticate(
-    tag, source, producer, attempt, repository_id, request=api, command=git, pause=time.sleep
+    tag,
+    source,
+    producer,
+    attempt,
+    repository_id,
+    request=api,
+    command=git,
+    pause=time.sleep,
+    clock=time.monotonic,
+    steps_wait=None,
 ):
     require(
         len(tag) <= 64
@@ -110,6 +133,19 @@ def authenticate(
     else:
         raise ValueError("Exact Scenario sender job has not reached terminal status")
 
+    # GitHub may also list a finished job's steps late: wait, within a bound, only while the
+    # exact publisher job succeeded but reports no steps at all. A non-empty list that lacks
+    # the publish step, or steps that never arrive, still refuse below.
+    deadline = clock() + steps_wait_seconds(steps_wait)
+    while True:
+        publisher = one(jobs, "publish-release")
+        if publisher.get("steps") or not successful(publisher) or clock() >= deadline:
+            break
+        pause(STEPS_POLL_SECONDS)
+        record = request(f"{producer_attempt}/jobs?per_page=100")
+        jobs = record["jobs"]
+        require(len(jobs) == record["total_count"], "Incomplete Scenario release job record")
+
     for name in ("package-release", "publish-release", "queue-pypi"):
         job = one(jobs, name)
         require(
@@ -119,7 +155,9 @@ def authenticate(
             and job.get("head_sha") == source,
             f"Missing exact Scenario release evidence for {name}",
         )
-    publication = one(one(jobs, "publish-release")["steps"], PUBLISH_STEP)
+    steps = one(jobs, "publish-release").get("steps") or []
+    require(steps, "GitHub reported no steps for the successful publish-release job")
+    publication = one(steps, PUBLISH_STEP)
     require(successful(publication), "Anonymous verification did not succeed with the publisher")
     release = request(f"releases/tags/{tag}")
     timepoints = [
