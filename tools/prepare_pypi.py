@@ -28,6 +28,7 @@ STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 STEPS_WAIT_ENV = "PYPI_JOB_STEPS_WAIT_SECONDS"
 STEPS_WAIT_DEFAULT = 300.0
 STEPS_POLL_SECONDS = 10
+FINAL_STEP = "Complete job"
 
 
 def require(value, message):
@@ -65,6 +66,17 @@ def steps_wait_seconds(value=None):
         seconds = -1.0
     require(0 <= seconds <= 600, f"{STEPS_WAIT_ENV} must be between 0 and 600 seconds")
     return seconds
+
+
+def steps_settled(job):
+    """True once GitHub has indexed the publish step as completed, or the whole step list."""
+    steps = job.get("steps") or []
+    publish = [step for step in steps if step.get("name") == PUBLISH_STEP]
+    if len(publish) == 1 and publish[0].get("status") == "completed":
+        return True
+    return any(
+        step.get("name") == FINAL_STEP and step.get("status") == "completed" for step in steps
+    )
 
 
 def authenticate(
@@ -133,13 +145,14 @@ def authenticate(
     else:
         raise ValueError("Exact Scenario sender job has not reached terminal status")
 
-    # GitHub may also list a finished job's steps late: wait, within a bound, only while the
-    # exact publisher job succeeded but reports no steps at all. A non-empty list that lacks
-    # the publish step, or steps that never arrive, still refuse below.
+    # GitHub may also index a finished job's steps late: empty, or only some of them for a while.
+    # Wait, within a bound, only while the exact publisher job succeeded and its step list is
+    # not yet settled. A settled list that lacks the publish step, or steps that never settle,
+    # still refuse below.
     deadline = clock() + steps_wait_seconds(steps_wait)
     while True:
         publisher = one(jobs, "publish-release")
-        if publisher.get("steps") or not successful(publisher) or clock() >= deadline:
+        if steps_settled(publisher) or not successful(publisher) or clock() >= deadline:
             break
         pause(STEPS_POLL_SECONDS)
         record = request(f"{producer_attempt}/jobs?per_page=100")

@@ -164,20 +164,23 @@ def test_delayed_attempt_one_cannot_borrow_attempt_two_evidence():
     assert requested == list(allowed)
 
 
-def _late_steps_fixture(delivered_after=None, listed=None):
+def _step(name, status="completed", conclusion="success"):
+    return {"name": name, "status": status, "conclusion": conclusion}
+
+
+def _late_steps_fixture(initial, delivered_after=None):
     """Jobs as GitHub reports them while a finished job's steps are still being indexed."""
     fixture = release_fixture()
-    jobs = fixture[f"{ATTEMPT_PATH}/jobs?per_page=100"]
-    publisher = jobs["jobs"][1]
-    steps = publisher["steps"]
-    publisher["steps"] = [] if listed is None else listed
+    publisher = fixture[f"{ATTEMPT_PATH}/jobs?per_page=100"]["jobs"][1]
+    final = [_step("Set up job"), publisher["steps"][0], _step(pypi.FINAL_STEP)]
+    publisher["steps"] = initial
     clock = {"now": 0.0, "reads": 0, "sleeps": []}
 
     def request(path):
         if path.endswith("/jobs?per_page=100"):
             clock["reads"] += 1
             if delivered_after is not None and clock["now"] >= delivered_after:
-                publisher["steps"] = steps
+                publisher["steps"] = final
         return fixture[path]
 
     def pause(seconds):
@@ -204,8 +207,17 @@ def _late_steps_fixture(delivered_after=None, listed=None):
     return fixture, clock, authenticate
 
 
-def test_empty_publisher_steps_are_retried_until_github_lists_them():
-    fixture, clock, authenticate = _late_steps_fixture(delivered_after=30)
+@pytest.mark.parametrize(
+    "initial",
+    [
+        [],
+        [_step("Set up job")],
+        [_step("Set up job"), _step(pypi.PUBLISH_STEP, "in_progress", None)],
+    ],
+    ids=["empty", "partial", "publish-step-not-yet-completed"],
+)
+def test_unsettled_publisher_steps_are_retried_until_github_lists_them(initial):
+    fixture, clock, authenticate = _late_steps_fixture(initial, delivered_after=30)
 
     assert authenticate(300) == fixture[f"releases/tags/{TAG}"]
     assert clock["sleeps"] == [pypi.STEPS_POLL_SECONDS] * 3
@@ -213,17 +225,25 @@ def test_empty_publisher_steps_are_retried_until_github_lists_them():
 
 
 def test_empty_publisher_steps_still_refuse_after_the_bounded_wait():
-    _fixture, clock, authenticate = _late_steps_fixture()
+    _fixture, clock, authenticate = _late_steps_fixture([])
 
     with pytest.raises(ValueError, match="no steps"):
         authenticate(25)
-    assert clock["now"] < 40
     assert clock["sleeps"] == [pypi.STEPS_POLL_SECONDS] * 3
 
 
-def test_listed_steps_without_the_publish_step_refuse_without_waiting():
-    other = {"status": "completed", "conclusion": "success", "name": "Set up job"}
-    _fixture, clock, authenticate = _late_steps_fixture(listed=[other])
+def test_partial_publisher_steps_still_refuse_after_the_bounded_wait():
+    _fixture, clock, authenticate = _late_steps_fixture([_step("Set up job")])
+
+    with pytest.raises(ValueError, match="Expected exact job, step or asset"):
+        authenticate(25)
+    assert clock["sleeps"] == [pypi.STEPS_POLL_SECONDS] * 3
+
+
+def test_settled_steps_without_the_publish_step_refuse_without_waiting():
+    _fixture, clock, authenticate = _late_steps_fixture(
+        [_step("Set up job"), _step(pypi.FINAL_STEP)]
+    )
 
     with pytest.raises(ValueError, match="Expected exact job, step or asset"):
         authenticate(300)
@@ -231,7 +251,7 @@ def test_listed_steps_without_the_publish_step_refuse_without_waiting():
 
 
 def test_a_failed_publisher_job_is_not_waited_for():
-    fixture, clock, authenticate = _late_steps_fixture()
+    fixture, clock, authenticate = _late_steps_fixture([])
     fixture[f"{ATTEMPT_PATH}/jobs?per_page=100"]["jobs"][1]["conclusion"] = "failure"
 
     with pytest.raises(ValueError, match="evidence for publish-release"):
