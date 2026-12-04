@@ -8,6 +8,8 @@ repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
+# The imported package must be the installed archive, not a copy bundled in the image.
+"$python" -I "$repo/tools/installed_archive.py"
 printf '%s\n' '{"time_limit":27.0,"lateral_limit":0.49,"half_width":0.75,"fall_height":0.5}' > thresholds.json
 "$python" -I -m livingproof_evaluator_scenario \
   "$repo/tests/fixtures/run-43159586597/playground/manifest.json" \

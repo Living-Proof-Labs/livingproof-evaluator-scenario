@@ -55,21 +55,25 @@ jobs:
           # Full history and tags, so hatch-vcs can read the release tag.
           fetch-depth: 0
           fetch-tags: true
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
-        with:
-          python-version: "3.12"
-      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
-        with:
-          version: "3.54.0"
-      - run: task setup
-      - run: task verify
+      # The released shared Living Proof image (compose.yaml) runs the checks and the package
+      # proofs, natively on each architecture, not the runner's uv and Task.
+      - run: bash tools/in_image.sh task setup
+      - run: bash tools/in_image.sh task verify -- --ignore=tests/test_read_release.py
         env:
           # Opt in to the network-gated tests (the guidelines interface, the docs brand lock and
           # the fixture lock hash), so drift fails the job that bumped it (#46).
           LIVINGPROOF_NETWORK: "1"
           GITHUB_TOKEN: ${{ github.token }}
+      # scripts/read-release.sh runs on the runner, which has jq; the image does not. Its tests
+      # run there too, with the pytest release the lock holds.
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uvx --from pytest==9.0.3 pytest -q -p no:cacheprovider tests/test_read_release.py
       - name: Build and exercise development distributions
-        run: bash scripts/package-scenario.sh "$RUNNER_TEMP/scenario-development"
+        run: bash tools/in_image.sh bash scripts/package-scenario.sh "$RUNNER_TEMP/scenario-development"
+      # The receiver's clean installs from the public index, on archives built from this checkout.
+      # The receiver itself runs only on main.
+      - name: Install each development archive in a fresh environment from the index
+        run: bash tools/in_image.sh bash scripts/check-pypi-archives.sh "$RUNNER_TEMP/scenario-development"
       - name: Publish test results
         id: report
         if: ${{ !cancelled() }}
@@ -318,9 +322,6 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
-        with:
-          python-version: "3.12"
       - name: Build and verify the exact tagged Python distributions
         id: package
         env:
@@ -329,7 +330,7 @@ jobs:
           RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
         run: |
           test "$RELEASE_SOURCE" = "$GITHUB_SHA"
-          bash scripts/package-scenario.sh "$RUNNER_TEMP/scenario-dist" \
+          bash tools/in_image.sh bash scripts/package-scenario.sh "$RUNNER_TEMP/scenario-dist" \
             "$RELEASE_VERSION" "$RELEASE_TAG" "$RELEASE_SOURCE"
           digest="$(sha256sum "$RUNNER_TEMP/scenario-dist/SHA256SUMS" | cut -d ' ' -f 1)"
           printf 'checksum-digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"

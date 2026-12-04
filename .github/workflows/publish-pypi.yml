@@ -57,16 +57,9 @@ jobs:
           version: '0.13.10'
       - name: Check exact staged distribution metadata
         uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@179c230099dc0a8516802ca2fd67f466c2a05818 # v9.18.5
-      - name: Independently clean-install and exercise each original distribution
+      - name: Independently clean-install and exercise each original distribution in the shared image
         shell: bash
-        run: |
-          for archive in "$GITHUB_WORKSPACE/pypi-dist/"*.whl "$GITHUB_WORKSPACE/pypi-dist/"*.tar.gz; do
-            venv=$(mktemp -d)
-            uv --no-config venv --python 3.12 --no-python-downloads "$venv"
-            uv --no-config --no-cache pip install --index-url https://pypi.org/simple/ --python "$venv/bin/python" "$archive"
-            uv --no-config pip check --python "$venv/bin/python"
-            bash scripts/check-scenario-install.sh "$venv/bin/python" "${RELEASE_TAG#v}"
-          done
+        run: bash tools/in_image.sh bash scripts/check-pypi-archives.sh "$GITHUB_WORKSPACE/pypi-dist" "${RELEASE_TAG#v}"
       - id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
