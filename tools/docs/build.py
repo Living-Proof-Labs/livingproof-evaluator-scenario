@@ -87,8 +87,9 @@ def version_page(version, sha, package_version):
         status = "This is a preview build of an unreleased commit; it is not deployed."
     return (
         "# Version and source\n\n"
-        f"Docs: {label} · [{sha[:12]}]({source})\n\n"
-        f"Full source revision: `{sha}`. Installed package version: `{package_version}`.\n\n"
+        f"[Docs: {label}]({source})\n\n"
+        f"This manual is from [its source commit]({source}). "
+        f"Installed package version: `{package_version}`.\n\n"
         f"{status} Only the current manual is maintained; historical releases remain "
         f"available as [source tags]({REPO}/tags).\n\n"
         "[Machine-readable build identity](build.json). Local uncommitted changes are not "

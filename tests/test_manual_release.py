@@ -30,6 +30,20 @@ PRESET_PREFIX = "github>Living-Proof-Labs/collaboration-guidelines:renovate-pres
 PUBLISHED_TAG = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
 SHA = "c" * 40
 LOCK = {"repository": "r", "commit": "b" * 40, "path": "p", "sha256": "0" * 64}
+COMMIT_SHA = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
+
+
+def _visible_markdown(text):
+    return re.sub(r"\[([^\]]+)\](\([^)]+\))", r"\1", text)
+
+
+def test_authored_manual_pages_name_versions_not_commit_shas():
+    """Visible manual text names versions; commit SHAs stay in link targets (#85)."""
+    for name in ("docs/verification.md", "docs/contribute.md"):
+        raw = (ROOT / name).read_text()
+        visible = _visible_markdown(raw)
+        assert not COMMIT_SHA.findall(visible), name
+        assert COMMIT_SHA.findall(raw), name
 
 
 def job(text, name):
@@ -307,10 +321,19 @@ class TestPublishedIdentity:
 
     def test_the_version_page_shows_the_release_not_development(self):
         page = build.version_page("1.7.0", SHA, "1.7.0")
-        assert "Docs: v1.7.0 · " in page
+        visible = _visible_markdown(page)
+        assert "Docs: v1.7.0" in page
         assert "Docs: development" not in page
         assert "not an independently claimed stable release" not in page
         assert "/releases/tag/v1.7.0" in page
+        assert SHA in page
+        assert SHA not in visible
+        assert SHA[:12] not in visible
 
     def test_a_local_version_page_still_says_development(self):
-        assert "Docs: development · " in build.version_page("development", SHA, "1.7.1-dev.3")
+        page = build.version_page("development", SHA, "1.7.1-dev.3")
+        visible = _visible_markdown(page)
+        assert "Docs: development" in page
+        assert SHA in page
+        assert SHA not in visible
+        assert SHA[:12] not in visible
