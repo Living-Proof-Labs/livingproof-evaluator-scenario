@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# The released shared Living Proof development image runs this repository's Python checks,
+# distribution builds and archive installs (tools/in_image.sh). It supplies Python, uv and Task,
+# so the runner's tools are not used. Renovate keeps this pin on the latest released image.
+services:
+  packaging:
+    image: ghcr.io/living-proof-labs/livingproof:2.5.1-development@sha256:be6209bfe87914d3b5c7a76ddda71e86c2982d9a1713d2e3738f58de591259e9
+    environment:
+      HOME: /tmp/home
+      UV_CACHE_DIR: /tmp/scenario-uv-cache
+      UV_PYTHON_DOWNLOADS: never
+      # The image's own project environment bundles its Living Proof packages; use this
+      # checkout's environment.
+      UV_PROJECT_ENVIRONMENT: .venv
+      # Taken from the calling step when it sets them: the opt-in network tests.
+      LIVINGPROOF_NETWORK:
+      GITHUB_TOKEN:
+    init: true
