@@ -8,7 +8,7 @@ license = { text = "Apache-2.0" }
 dependencies = [
     "mcap==1.6.0",
     "zstandard==0.25.0",
-    "livingproof-scenario-parameters==3.3.8",
+    "livingproof-scenario-parameters==3.3.10",
 ]
 
 [dependency-groups]
