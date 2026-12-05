@@ -178,7 +178,7 @@ jobs:
       - name: Build the reports section
         id: reports
         if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
-        uses: Living-Proof-Labs/verification-reports-action/site@d5d12b383e960ef3bbf4604600c17bbe93b7d4a1 # v6.1.4
+        uses: Living-Proof-Labs/verification-reports-action/site@c633a89a1778815c0d64b5466bc87398ccfa0ace # v6.2.13
         with:
           runs-dir: artifacts/smoke-report
           output-dir: artifacts/reports-site/reports
