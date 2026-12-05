@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write one result file per trial of an evidence manifest.
 
-The caller supplies the thresholds. This module does not grade the run and
-does not edit a bundle. It also writes thresholds.json in the output directory:
-the canonical limits each result cites.
+A caller may supply the thresholds. With none, the limits are resolved from the
+evidence manifest alone (``media.thresholds_from_manifest``), and a limit the manifest
+cannot give refuses the run: nothing is defaulted. This module does not grade the run
+and does not edit a bundle. It also writes thresholds.json in the output directory:
+the canonical limits each result cites, whichever way they were found.
 
+    python -m livingproof_evaluator_scenario evidence/manifest.json \\
+        --out evaluator-results/livingproof-scenario
     python -m livingproof_evaluator_scenario evidence/manifest.json \\
         --thresholds thresholds.json --out evaluator-results/livingproof-scenario
 """
@@ -20,6 +24,7 @@ from pathlib import Path
 from livingproof_evaluator_scenario.catalog import catalog_inputs
 from livingproof_evaluator_scenario.compat import evidence_manifest_help
 from livingproof_evaluator_scenario.errors import EvaluationError
+from livingproof_evaluator_scenario.media import thresholds_from_manifest
 from livingproof_evaluator_scenario.result import write_run
 
 
@@ -33,12 +38,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--thresholds",
         type=Path,
-        required=True,
         help=(
             "JSON object of time_limit, lateral_limit, half_width, and fall_height. "
             'Example: {"time_limit": 27.0, "lateral_limit": 0.49, '
             '"half_width": 0.75, "fall_height": 0.5}. '
-            "The limits actually graded are written to thresholds.json in --out"
+            "Optional: when it is not given the limits are resolved from the evidence "
+            "manifest, and the run is refused if it cannot give one. A file that is given "
+            "is used as it is. The limits actually graded are written to thresholds.json "
+            "in --out"
         ),
     )
     parser.add_argument(
@@ -73,10 +80,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     started = args.started_at or _now()
     completed = args.completed_at or started
-    thresholds = json.loads(args.thresholds.read_text(encoding="utf-8"))
     try:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
         world, parameters = catalog_inputs(manifest, args.specs_root, args.worlds_root)
+        if args.thresholds is not None:
+            thresholds = json.loads(args.thresholds.read_text(encoding="utf-8"))
+        else:
+            thresholds, missing = thresholds_from_manifest(manifest, parameters)
+            if missing:
+                reasons = "; ".join(f"{name}: {why}" for name, why in sorted(missing.items()))
+                raise EvaluationError(
+                    f"ERROR: the evidence manifest cannot give every limit ({reasons}). "
+                    "Pass --thresholds to grade with explicit limits."
+                )
         written = write_run(
             args.manifest,
             thresholds,

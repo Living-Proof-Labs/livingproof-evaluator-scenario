@@ -46,10 +46,10 @@ def _root_tail(combo: frozenset) -> list[str]:
 
 @pytest.mark.parametrize("combo", COMBINATIONS, ids=_ids)
 def test_trial_argv_has_a_root_flag_only_when_that_root_is_given(combo) -> None:
-    values = {"evidence_manifest": "/m.json", "thresholds": "/t.json", "result_dir": "/out"}
+    values = {"evidence_manifest": "/m.json", "result_dir": "/out"}
     values.update({name: f"/{name}" for name in combo})
     argv = _expand(_descriptor()["arguments"], values)
-    assert argv == ["/m.json", "--thresholds", "/t.json", "--out", "/out", *_root_tail(combo)]
+    assert argv == ["/m.json", "--out", "/out", *_root_tail(combo)]
     assert not any("{" in part for part in argv)
 
 

@@ -14,8 +14,6 @@
   },
   "arguments": [
     "{evidence_manifest}",
-    "--thresholds",
-    "{thresholds}",
     "--out",
     "{result_dir}",
     {
