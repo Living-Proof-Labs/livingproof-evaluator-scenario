@@ -9,7 +9,17 @@ Task 3.54.0 exposes the contributor commands.
 
 ## Evaluate the stored fixture
 
-From the repository root, create the caller-supplied thresholds and run:
+From the repository root, run the command with no thresholds. The limits are resolved from
+the evidence manifest alone, and a limit the manifest cannot give refuses the run:
+
+```sh
+uv run --locked python -m livingproof_evaluator_scenario \
+  tests/fixtures/run-43159586597/stock/manifest.json --out artifacts/derived-results \
+  --started-at 2026-11-13T00:00:00Z --completed-at 2026-11-13T00:00:00Z
+```
+
+To grade with limits of your own instead, create a thresholds file and pass it. An explicit
+file is used as it is:
 
 ```sh
 printf '%s\n' '{"time_limit":30,"lateral_limit":0.5,"half_width":1,"fall_height":0.3}' > artifacts-thresholds.json
@@ -118,6 +128,6 @@ own wrappers write for the same inputs.
 
 The repository root file `livingproof-evaluator.json` is the implementation descriptor a loader reads. The declaration is `Living-Proof-Labs/livingproof-evaluator-scenario@<vX.Y.Z>/livingproof-evaluator.json`.
 
-The trial entry is the command under Evaluate the stored fixture: the manifest, `--thresholds`, `--out`, and the optional catalog roots `--specs-root` and `--worlds-root`. The descriptor names that output directory `{result_dir}`, the thresholds file `{thresholds}`, and the two roots `{specs_root}` and `{worlds_root}` as conditionals. It also names the media command with those same two roots, and no `--world {world}`. Optional timestamps stay at their defaults. The trial command sets `--completed-at` from `--started-at`, and the media command has `--started-at` only.
+The trial entry is the command under Evaluate the stored fixture: the manifest, `--out`, and the optional catalog roots `--specs-root` and `--worlds-root`. The descriptor names that output directory `{result_dir}` and the two roots `{specs_root}` and `{worlds_root}` as conditionals. It also names the media command with those same two roots, and no `--world {world}`. Optional timestamps stay at their defaults. The trial command sets `--completed-at` from `--started-at`, and the media command has `--started-at` only.
 
 Exit 0 writes results. Exit 1 is a refusal or an uncaught crash. Exit 2, from argparse, is not listed, so it is a failure. The check against the livingproof-evaluator package schemas is described in [Verification](verification.md).

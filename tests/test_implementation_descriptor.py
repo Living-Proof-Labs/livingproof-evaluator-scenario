@@ -40,8 +40,6 @@ SPECS_IF = {"if": "specs_root", "then": ["--specs-root", "{specs_root}"]}
 WORLDS_IF = {"if": "worlds_root", "then": ["--worlds-root", "{worlds_root}"]}
 TRIAL_ARGUMENTS = [
     "{evidence_manifest}",
-    "--thresholds",
-    "{thresholds}",
     "--out",
     "{result_dir}",
     SPECS_IF,
@@ -201,8 +199,9 @@ def test_grading_is_robot() -> None:
     assert _descriptor()["grading"] == "robot"
 
 
-def test_trial_arguments_pass_thresholds() -> None:
-    assert "thresholds" in _tokens(_descriptor()["arguments"])
+def test_trial_arguments_take_no_thresholds_file() -> None:
+    # The command resolves its limits from the evidence manifest, so a loader needs no file.
+    assert "thresholds" not in _tokens(_descriptor()["arguments"])
 
 
 def test_the_output_placeholder_is_result_dir() -> None:
@@ -332,7 +331,18 @@ def test_a_refusal_exits_1(tmp_path: Path) -> None:
 
 
 def test_a_crash_exits_1(tmp_path: Path) -> None:
-    proc = _trial(STOCK, tmp_path / "missing.json", tmp_path / "out")
+    # The declared command takes no thresholds file, so the crash is an explicit file that is
+    # not there, given as the optional flag.
+    descriptor = _descriptor()
+    proc = _command(
+        descriptor["entrypoint"]["module"],
+        [*descriptor["arguments"], "--thresholds", "{thresholds}"],
+        {
+            "evidence_manifest": str(STOCK),
+            "thresholds": str(tmp_path / "missing.json"),
+            "result_dir": str(tmp_path / "out"),
+        },
+    )
     assert proc.returncode == 1, proc.stderr
     assert "Traceback" in proc.stderr
     assert _descriptor()["exit_codes"][str(proc.returncode)] == "refused"
