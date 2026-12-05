@@ -264,10 +264,10 @@ def require_index_metadata(package_dir, tag):
         require(
             len(specs) == 1
             and re.fullmatch(
-                r"livingproof-scenario-parameters[ \t]*==[ \t]*(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}",
+                r"livingproof-scenario-parameters[ \t]*(?:==|>=)[ \t]*(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}",
                 specs[0],
             ),
-            "Exactly one stable Scenario Parameters version must be pinned on PyPI",
+            "Exactly one stable Scenario Parameters floor or version must be pinned on PyPI",
         )
 
 

@@ -6,21 +6,21 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
 dependencies = [
-    "mcap==1.6.0",
-    "zstandard==0.25.0",
-    "livingproof-scenario-parameters==3.3.8",
+    "mcap>=1.6.0",
+    "zstandard>=0.25.0",
+    "livingproof-scenario-parameters>=3.3.8",
 ]
 
 [dependency-groups]
 dev = [
-    "jsonschema==4.26.0",
-    "livingproof-evaluator==1.17.3",
-    "pytest==9.0.3",
-    "ruff==0.14.2",
+    "jsonschema>=4.26.0",
+    "livingproof-evaluator>=1.17.3",
+    "pytest>=9.0.3",
+    "ruff>=0.14.2",
 ]
 
 [build-system]
-requires = ["hatchling==1.27.0", "hatch-vcs==0.5.0"]
+requires = ["hatchling>=1.27.0", "hatch-vcs>=0.5.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]

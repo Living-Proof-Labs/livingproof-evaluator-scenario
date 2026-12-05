@@ -339,11 +339,18 @@ def test_stage_exact_original_bytes_and_pinned_registry_metadata(tmp_path):
     assert not (tmp_path / "refused").exists()
 
 
+def test_a_stable_scenario_parameters_floor_is_accepted(tmp_path):
+    # #131: dependencies are declared as >= floors, so the published metadata carries one.
+    deps = ["mcap>=1.6.0", "livingproof-scenario-parameters>=3.3.8"]
+    output = tmp_path / "package"
+    package_assets(output, deps, deps)
+    pypi.require_index_metadata(output, TAG)
+
+
 @pytest.mark.parametrize(
     "dependency",
     [
         "livingproof-scenario-parameters",
-        "livingproof-scenario-parameters>=3.2.0",
         "livingproof-scenario-parameters==3.2.0rc1",
         "livingproof-scenario-parameters @ git+https://example.invalid/specs",
     ],
