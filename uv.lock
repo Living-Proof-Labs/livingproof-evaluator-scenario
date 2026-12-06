@@ -58,11 +58,11 @@ wheels = [
 
 [[package]]
 name = "livingproof-evaluator"
-version = "1.17.24"
+version = "3.0.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/33/46/63a60bb638162a9467386eabbc20ba45530d45c45302e0522d60b8e13590/livingproof_evaluator-1.17.24.tar.gz", hash = "sha256:938cc97aedb2bf952ee7c6c7a5c2466996d180bf7fa7f17ed8dc97ad16f9ad0e", size = 301784, upload-time = "2026-12-06T14:11:49.472Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/16/5d/ec7c1b9bfb2fa727e240b583b98f0bedd3e5070cfef6bba55d18e1c2d44e/livingproof_evaluator-3.0.0.tar.gz", hash = "sha256:368bc59bc0d431e698a1d3c3ffdf31fd46a41150bc83a64a697cb6d8b6ba7e54", size = 213211, upload-time = "2026-12-06T23:17:47.965Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/12/31/605abde89f0b85bf6a6095a0c28dd1ab2d7f85a1d12fca9ae4789ad0833e/livingproof_evaluator-1.17.24-py3-none-any.whl", hash = "sha256:afab54f49fd9a3a9d363c566b5b808b53e4dc75a1c3d8b3dec7f60e8a4c1e5be", size = 214987, upload-time = "2026-12-06T14:11:48.126Z" },
+    { url = "https://files.pythonhosted.org/packages/16/e2/7bb026ad77f2bd096ff3e65dfe056263e221e4de1cf2e0e30ec7a364838a/livingproof_evaluator-3.0.0-py3-none-any.whl", hash = "sha256:30fbbfb33b37d067451a12b3dbfaddee1efbbb13d74df441eb4b1e7f1c41c013", size = 93180, upload-time = "2026-12-06T23:17:46.81Z" },
 ]
 
 [[package]]
