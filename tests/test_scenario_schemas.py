@@ -59,14 +59,31 @@ def contract_without_scenario(request, monkeypatch, tmp_path):
     """A copy of the installed contract schemas whose scenario files are gone or refuse all."""
     import livingproof_evaluator_schema as package
 
-    root = tmp_path / "schema"
-    shutil.copytree(str(package.SCHEMA_ROOT), root)
-    shutil.rmtree(root / "scenario")
-    if request.param == "refuses-everything":
+    root = _contract_copy(Path(str(package.SCHEMA_ROOT)), tmp_path / "schema", request.param)
+    monkeypatch.setattr(package, "SCHEMA_ROOT", root)
+
+
+def _contract_copy(source: Path, root: Path, mode: str) -> Path:
+    """Copy the contract schemas, then remove ``scenario/`` (it may already be gone) or
+    replace it with schemas that refuse everything."""
+    shutil.copytree(source, root)
+    shutil.rmtree(root / "scenario", ignore_errors=True)
+    if mode == "refuses-everything":
         (root / "scenario").mkdir()
         for name in ("request", "result"):
             (root / "scenario" / f"{name}.schema.json").write_text("false")
-    monkeypatch.setattr(package, "SCHEMA_ROOT", root)
+    return root
+
+
+@pytest.mark.parametrize("mode", ["removed", "refuses-everything"])
+def test_the_contract_copy_works_once_the_contract_has_no_scenario_schemas(tmp_path, mode):
+    """livingproof-evaluator#185 drops ``schema/scenario/``; the fixture must not depend on it."""
+    source = tmp_path / "generic"
+    source.mkdir()
+    (source / "evaluator-result.schema.json").write_text("{}")
+    root = _contract_copy(source, tmp_path / "schema", mode)
+    assert (root / "evaluator-result.schema.json").is_file()
+    assert (root / "scenario").is_dir() is (mode == "refuses-everything")
 
 
 def _results(out: Path) -> list[dict]:
