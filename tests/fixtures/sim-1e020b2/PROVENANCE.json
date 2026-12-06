@@ -3,7 +3,7 @@
   "clear": "toy robot, no wall contact; the robot falls (min base height far below any fall height)",
   "contact": "toy robot spawned inside the left wall face: one wall-left contact, depth 0.13, and it leaves the hallway outside the exit segment",
   "world": "world.json is livingproof-sim-mujoco's vendored copy of livingproof-worlds hallway-open 0.1.0",
-  "schema": "binding.schema.json and defs.schema.json are livingproof-evaluator v1.8.0 (commit d496dabdb99c5d14c7db7e89a02d2a517c173aca), unmodified byte copies. They were v1.6.1 before. The scenario result schema is no longer copied here: the package owns it (src/livingproof_evaluator_scenario/schema/result.schema.json, #166)",
+  "schema": "binding.schema.json and defs.schema.json are livingproof-evaluator v1.8.0 (commit d496dabdb99c5d14c7db7e89a02d2a517c173aca), unmodified byte copies. They were v1.6.1 before. The scenario result schema is no longer copied here: the package owns it under its own identifier (src/livingproof_evaluator_scenario/schema/result.schema.json, #166)",
   "sha256": {
     "clear/observation-trial-01.json": "c5c074142831dc756945f0b88aa23da2a3fa77835e96b2ef74b95fae68d6dc96",
     "clear/observation-trial-02.json": "c5c074142831dc756945f0b88aa23da2a3fa77835e96b2ef74b95fae68d6dc96",

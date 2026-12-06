@@ -5,8 +5,9 @@ They are package data under ``schema/``, read through :mod:`importlib.resources`
 wheel carries them. They used to live in the generic contract package ``livingproof-evaluator``
 as ``schema/scenario/``; that package keeps only what every evaluator shares.
 
-Each schema keeps the identifier it had there, because the generic evaluator request and result
-envelopes refer to the scenario payload by that identifier. It is a name, not an address.
+Each schema has this repository's identifier (``.../livingproof-evaluator-scenario/schema/``). It
+is a name, not an address. The generic contract references no evaluator-specific schema: the shared
+envelope checks the envelope, and these schemas check the scenario payload inside it.
 """
 
 from __future__ import annotations

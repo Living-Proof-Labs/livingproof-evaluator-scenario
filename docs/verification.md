@@ -18,12 +18,17 @@ dependency, and the tests then run against the new schemas.
 
 The scenario request and result schemas are the exception. This package owns
 them: they ship in the wheel as `livingproof_evaluator_scenario/schema/`, read
-through `importlib.resources` (`livingproof_evaluator_scenario.schemas`). They
-keep their identifiers, because the generic evaluator request and result
-envelopes name the scenario payload by them, and the tests resolve those
-identifiers to this package's copies, never to `livingproof-evaluator`. A test
-removes the scenario schemas from the installed contract package and the
-written results still validate against its evaluator-result envelope.
+through `importlib.resources` (`livingproof_evaluator_scenario.schemas`), under
+this repository's identifiers
+(`https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/schema/`).
+The shared schema of `livingproof-evaluator` checks the result envelope, and
+this package's schema checks the `scenario` payload inside it. The locked
+contract package still names the payload by its old `livingproof-evaluator`
+scenario identifiers; the tests resolve those to an open object, the shape
+livingproof-evaluator#185 gives the payload, and never to the contract
+package's scenario files or to this package's copies. A test removes the
+scenario schemas from the installed contract package, and the written results
+still pass both checks.
 
 The result schema requires `evaluator.version` to be semantic versioning.
 A commit that is a release tag produces a version such as `1.2.0`, and the

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """This package owns the scenario request and result schemas (#166).
 
-They ship as package data and are read through importlib.resources. Nothing here reads a scenario
-shape from livingproof-evaluator: each test below runs against an installed contract package whose
-``schema/scenario/`` is gone or refuses everything, as it will once livingproof-evaluator drops
-those files (livingproof-evaluator#185). The written results still validate against the generic
-evaluator-result envelope from livingproof-evaluator.
+They ship as package data, are read through importlib.resources, and carry this repository's own
+identifiers. Nothing here reads a scenario shape from livingproof-evaluator: the shared schema
+checks the envelope, with the scenario payload an open object (the shape livingproof-evaluator#185
+gives it), and this package's schema checks the payload. Each test runs against an installed
+contract package whose ``schema/scenario/`` is gone or refuses everything, as it will be once
+livingproof-evaluator drops those files.
 """
 
 from __future__ import annotations
@@ -16,7 +17,15 @@ import shutil
 from pathlib import Path
 
 import pytest
-from evaluator_contract import result_validator, scenario_validator, validator
+from evaluator_contract import (
+    OPEN_PAYLOAD,
+    SCHEMA_ID_PREFIX,
+    _retrieve,
+    envelope_validator,
+    request_validator,
+    result_validator,
+    scenario_validator,
+)
 
 from livingproof_evaluator_scenario.result import write_run
 from livingproof_evaluator_scenario.schemas import SCHEMA_ROOT, scenario_schema, scenario_schemas
@@ -25,6 +34,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 MANIFEST = FIXTURES / "run-43159586597" / "playground" / "manifest.json"
 WHEN = "2026-11-12T05:11:41Z"
 LIMITS = {"time_limit": 27.0, "lateral_limit": 0.49, "half_width": 0.75, "fall_height": 0.5}
+OWN_PREFIX = "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/schema/"
 REQUEST = {
     "trial_id": "trial-01",
     "scenario": {
@@ -44,20 +54,18 @@ REQUEST = {
 }
 
 
-def _contract_without_scenario(monkeypatch, tmp_path, replacement=None):
-    """Install a copy of the contract package's schemas whose scenario directory is changed.
-
-    With no replacement the directory is removed. Otherwise each scenario file is replaced.
-    """
+@pytest.fixture(params=["removed", "refuses-everything"])
+def contract_without_scenario(request, monkeypatch, tmp_path):
+    """A copy of the installed contract schemas whose scenario files are gone or refuse all."""
     import livingproof_evaluator_schema as package
 
     root = tmp_path / "schema"
     shutil.copytree(str(package.SCHEMA_ROOT), root)
     shutil.rmtree(root / "scenario")
-    if replacement is not None:
+    if request.param == "refuses-everything":
         (root / "scenario").mkdir()
         for name in ("request", "result"):
-            (root / "scenario" / f"{name}.schema.json").write_text(json.dumps(replacement))
+            (root / "scenario" / f"{name}.schema.json").write_text("false")
     monkeypatch.setattr(package, "SCHEMA_ROOT", root)
 
 
@@ -72,47 +80,56 @@ def _results(out: Path) -> list[dict]:
     return documents
 
 
-def test_both_schemas_are_package_data_read_through_importlib_resources():
+def test_both_schemas_are_package_data_under_this_repositorys_identifiers():
     assert sorted(p.name for p in SCHEMA_ROOT.iterdir()) == [
         "request.schema.json",
         "result.schema.json",
     ]
     assert scenario_schema("request")["title"] == "Scenario evaluator request payload"
     assert scenario_schema("result")["title"] == "Scenario evaluator result payload"
-    # The envelopes name the payloads by these identifiers.
-    for document in scenario_schemas().values():
-        assert document["$id"].endswith(
-            ("/scenario/request.schema.json", "/scenario/result.schema.json")
-        )
+    assert sorted(scenario_schemas()) == [
+        f"{OWN_PREFIX}request.schema.json",
+        f"{OWN_PREFIX}result.schema.json",
+    ]
     with pytest.raises(ValueError, match="no scenario schema"):
         scenario_schema("integrity")
 
 
-def test_results_validate_with_no_scenario_schema_in_the_contract_package(monkeypatch, tmp_path):
-    _contract_without_scenario(monkeypatch, tmp_path)
+def test_the_old_contract_identifiers_never_resolve_to_a_scenario_shape():
+    # Neither the contract package's files nor this package's copies stand behind them.
+    for name in ("request", "result"):
+        resolved = _retrieve(f"{SCHEMA_ID_PREFIX}scenario/{name}.schema.json").contents
+        assert resolved == OPEN_PAYLOAD
+        assert resolved not in scenario_schemas().values()
+
+
+def test_results_validate_without_the_contracts_scenario_schema(
+    contract_without_scenario, tmp_path
+):
     for document in _results(tmp_path / "out"):
-        assert list(result_validator().iter_errors(document)) == []
+        assert list(envelope_validator().iter_errors(document)) == []
         assert list(scenario_validator("result").iter_errors(document["scenario"])) == []
+        assert list(result_validator().iter_errors(document)) == []
 
 
-def test_the_envelope_checks_the_payload_against_this_packages_schema(monkeypatch, tmp_path):
-    # The contract package's scenario files would accept anything; this package's copy decides.
-    _contract_without_scenario(monkeypatch, tmp_path, replacement=True)
+def test_the_payload_is_checked_by_this_packages_schema_only(contract_without_scenario, tmp_path):
     broken = copy.deepcopy(_results(tmp_path / "out")[0])
     broken["scenario"]["steps"][0]["verdict"] = "MAYBE"
-    assert list(result_validator().iter_errors(broken))
-    assert list(scenario_validator("result").iter_errors(broken["scenario"]))
+    # The shared envelope leaves the payload open; this package's schema refuses it.
+    assert list(envelope_validator().iter_errors(broken)) == []
+    errors = list(result_validator().iter_errors(broken))
+    assert errors
+    assert all(list(error.absolute_path)[:2] == ["scenario", "steps"] for error in errors)
+    # The envelope is still the shared schema's: a missing input list is refused there.
+    del broken["inputs"]
+    assert list(envelope_validator().iter_errors(broken))
 
 
-def test_the_request_payload_validates_against_this_packages_schema(monkeypatch, tmp_path):
-    _contract_without_scenario(monkeypatch, tmp_path, replacement=True)
-    request = scenario_validator("request")
-    assert list(request.iter_errors(REQUEST)) == []
+def test_the_request_payload_is_checked_by_this_packages_schema(contract_without_scenario):
+    payload = scenario_validator("request")
+    assert list(payload.iter_errors(REQUEST)) == []
     unknown_but_observed = copy.deepcopy(REQUEST)
     unknown_but_observed["scenario"]["steps"][1]["observable"] = "base_pose"
-    assert list(request.iter_errors(unknown_but_observed))
-    envelope = validator("evaluator-request")
-    assert any(
-        "scenario" in list(e.absolute_path)
-        for e in envelope.iter_errors({"scenario": unknown_but_observed})
-    )
+    assert list(payload.iter_errors(unknown_but_observed))
+    errors = list(request_validator().iter_errors({"scenario": unknown_but_observed}))
+    assert any(list(error.absolute_path)[:1] == ["scenario"] for error in errors)

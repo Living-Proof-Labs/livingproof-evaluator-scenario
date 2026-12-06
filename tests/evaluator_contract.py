@@ -5,10 +5,12 @@ The package ships the schemas it was released with (``livingproof_evaluator_sche
 livingproof-evaluator#127). Tests validate this evaluator's descriptor and results against them,
 with no network access. A contract upgrade is a bump of the dependency, not a new copied tree.
 
-The scenario payload schemas are the exception (#166): this package owns and ships them
-(``livingproof_evaluator_scenario.schemas``). The generic envelopes still name them by their
-``livingproof-evaluator`` identifier, so those identifiers resolve to this package's copies and are
-never read from the installed contract package.
+The scenario payload schemas are the exception (#166): this package owns and ships them under
+its own identifiers (``livingproof_evaluator_scenario.schemas``). The locked contract package
+still names a scenario payload by its old ``livingproof-evaluator`` identifiers. Those resolve to
+an open object, the shape livingproof-evaluator#185 gives the payload, never to the contract
+package's files and never to this package's copies. So the shared schema checks the envelope and
+this package's schema checks the payload, each on its own.
 """
 
 from __future__ import annotations
@@ -21,6 +23,9 @@ from referencing.exceptions import Unretrievable
 from referencing.jsonschema import DRAFT202012
 
 from livingproof_evaluator_scenario.schemas import scenario_schema, scenario_schemas
+
+# The payload slot the shared envelopes leave once they reference no evaluator-specific schema.
+OPEN_PAYLOAD = {"type": "object"}
 
 # Schemas name each other by this identifier. It is a name, not an address to download from.
 SCHEMA_ID_PREFIX = "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/"
@@ -41,8 +46,10 @@ def _retrieve(uri: str) -> Resource:
     owned = scenario_schemas()
     if uri in owned:
         return Resource.from_contents(owned[uri], default_specification=DRAFT202012)
-    if not uri.startswith(SCHEMA_ID_PREFIX) or uri[len(SCHEMA_ID_PREFIX) :].startswith("scenario/"):
+    if not uri.startswith(SCHEMA_ID_PREFIX):
         raise Unretrievable(f"no schema for {uri}")
+    if uri[len(SCHEMA_ID_PREFIX) :].startswith("scenario/"):
+        return Resource.from_contents(OPEN_PAYLOAD, default_specification=DRAFT202012)
     return Resource.from_contents(
         _document(uri[len(SCHEMA_ID_PREFIX) :]), default_specification=DRAFT202012
     )
@@ -59,8 +66,34 @@ def implementation_validator() -> Draft202012Validator:
     return validator("implementation")
 
 
-def result_validator() -> Draft202012Validator:
+class EnvelopeAndPayload:
+    """The shared envelope schema, then this package's schema on the ``scenario`` payload."""
+
+    def __init__(self, envelope: Draft202012Validator, payload: Draft202012Validator) -> None:
+        self.envelope = envelope
+        self.payload = payload
+
+    def iter_errors(self, instance):
+        yield from self.envelope.iter_errors(instance)
+        if isinstance(instance, dict) and "scenario" in instance:
+            for error in self.payload.iter_errors(instance["scenario"]):
+                error.path.appendleft("scenario")
+                yield error
+
+
+def envelope_validator() -> Draft202012Validator:
+    """The shared evaluator-result schema alone; the scenario payload is an open object here."""
     return validator("evaluator-result")
+
+
+def result_validator() -> EnvelopeAndPayload:
+    """A written result: the shared envelope and this package's scenario result payload."""
+    return EnvelopeAndPayload(envelope_validator(), scenario_validator("result"))
+
+
+def request_validator() -> EnvelopeAndPayload:
+    """A request: the shared envelope and this package's scenario request payload."""
+    return EnvelopeAndPayload(validator("evaluator-request"), scenario_validator("request"))
 
 
 def scenario_validator(name: str) -> Draft202012Validator:
