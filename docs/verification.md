@@ -16,6 +16,20 @@ that is locked in `uv.lock`; its `livingproof_evaluator_schema.SCHEMA_ROOT` is t
 directory the tests read, offline. A contract upgrade is a Renovate update of that
 dependency, and the tests then run against the new schemas.
 
+The scenario request and result schemas are the exception. This package owns
+them: they ship in the wheel as `livingproof_evaluator_scenario/schema/`, read
+through `importlib.resources` (`livingproof_evaluator_scenario.schemas`), under
+this repository's identifiers
+(`https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/schema/`).
+The shared schema of `livingproof-evaluator` checks the result envelope, and
+this package's schema checks the `scenario` payload inside it. The locked
+contract package still names the payload by its old `livingproof-evaluator`
+scenario identifiers; the tests resolve those to an open object, the shape
+livingproof-evaluator#185 gives the payload, and never to the contract
+package's scenario files or to this package's copies. A test removes the
+scenario schemas from the installed contract package, and the written results
+still pass both checks.
+
 The result schema requires `evaluator.version` to be semantic versioning.
 A commit that is a release tag produces a version such as `1.2.0`, and the
 written document validates. Any other commit produces a hatch-vcs development
