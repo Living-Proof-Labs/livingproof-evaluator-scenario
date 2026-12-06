@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/scenario/result.schema.json",
   "title": "Scenario evaluator result payload",
-  "description": "Robot results for one trial: one verdict per step. NOT_EVALUATED is the not-evaluated result for an unknown step, an unbound observable, or a limit the run manifest does not give. The reason is unknown_step, unbound_observable or missing_threshold. This payload has no test-system status. Folding step verdicts into a grade is deferred.",
+  "description": "Robot results for one trial: one verdict per step. NOT_EVALUATED is the not-evaluated result for an unknown step, an unbound observable, or a limit the run manifest does not give. The reason is unknown_step, unbound_observable or missing_threshold. A step may include optional details with observed, threshold, margin, and unit; the field is generic, not Scenario-specific. This payload has no test-system status. Folding step verdicts into a grade is deferred.",
   "type": "object",
   "unevaluatedProperties": false,
   "required": ["trial_id", "steps"],
@@ -35,6 +35,10 @@
         },
         "summary": {"type": "string", "minLength": 1},
         "reason": {"enum": ["unknown_step", "unbound_observable", "missing_threshold"]},
+        "details": {
+          "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/defs.schema.json#/$defs/step_details",
+          "description": "Optional numbers behind this verdict. Any evaluator kind that reports per-step results may use this field."
+        },
         "test_system_status": false,
         "success": false,
         "percentage": false
