@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 import pytest
+from evaluator_contract import scenario_validator
 from jsonschema import Draft202012Validator
 from mcap.writer import Writer
 from referencing import Registry, Resource
@@ -167,7 +168,7 @@ def test_every_verdict_matches_the_existing_checks_on_the_sims_own_observation(k
 @pytest.mark.parametrize(("kind", "n"), TRIALS)
 def test_the_payload_is_the_contracts_scenario_result(kind, n):
     payload = run(kind, n)
-    assert list(validator("scenario-result.schema.json").iter_errors(payload)) == []
+    assert list(scenario_validator("result").iter_errors(payload)) == []
     assert payload["trial_id"] == f"trial-{n}"
     assert [step["id"] for step in payload["steps"]] == STEPS
 
@@ -209,7 +210,7 @@ def test_an_unbound_body_contact_is_not_evaluated_and_the_other_steps_still_run(
     assert got[WALL]["reason"] == "unbound_observable"
     assert "body_contact" in got[WALL]["summary"]
     assert got[EXIT]["verdict"] == "PASS"
-    assert list(validator("scenario-result.schema.json").iter_errors(payload)) == []
+    assert list(scenario_validator("result").iter_errors(payload)) == []
 
 
 def test_an_unbound_base_leaves_exit_and_lateral_not_evaluated():

@@ -21,7 +21,14 @@ from pathlib import Path
 import json
 import sys
 
+from livingproof_evaluator_scenario.schemas import scenario_schemas
+
 assert version("livingproof-evaluator-scenario") == sys.argv[1]
+# The archive ships the scenario request and result schemas it owns (#166).
+assert sorted(scenario_schemas()) == [
+    "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/schema/request.schema.json",
+    "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/schema/result.schema.json",
+], sorted(scenario_schemas())
 results = [json.loads(p.read_text()) for p in Path("results").glob("*.json") if p.name != "thresholds.json"]
 assert results and all(
     result["scenario"]["steps"] and

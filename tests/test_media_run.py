@@ -15,11 +15,12 @@ import shutil
 from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
+from evaluator_contract import scenario_validator
 
 from livingproof_evaluator_scenario import media, result
 from livingproof_evaluator_scenario.compat import parameters_document
 from livingproof_evaluator_scenario.errors import EvaluationError
+from livingproof_evaluator_scenario.schemas import scenario_schema
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "sim-1e020b2"
@@ -226,10 +227,9 @@ def test_a_media_json_without_binding_files_grades_nothing(tmp_path) -> None:
 
 
 def test_the_scenario_payload_matches_the_contract_with_the_new_reason(tmp_path) -> None:
-    schema = json.loads((FIX / "schema" / "scenario-result.schema.json").read_text())
-    reasons = schema["$defs"]["step"]["properties"]["reason"]["enum"]
-    assert "missing_threshold" in reasons  # livingproof-evaluator v1.8.0 and later
-    validator = Draft202012Validator(schema)
+    reasons = scenario_schema("result")["$defs"]["step"]["properties"]["reason"]["enum"]
+    assert "missing_threshold" in reasons
+    validator = scenario_validator("result")
     broken = copy.deepcopy(MANIFEST)
     del broken["configuration"]["profile"]["locomotion"]["fall_base_height"]
     _, documents = grade(tmp_path, "contact", broken)

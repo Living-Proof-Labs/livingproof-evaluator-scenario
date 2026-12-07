@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Batch routine internal updates with the shared consumer preset; local manager and lock-maintenance choices are preserved.",
   "extends": [
-    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v9.21.0"
+    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v9.21.3"
   ],
   "enabledManagers": [
     "renovate-config",
