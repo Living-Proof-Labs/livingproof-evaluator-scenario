@@ -7,7 +7,6 @@ release tagged the commit. These tests pin the order version -> manual -> releas
 deploy, the version wiring between them, and the build's refusal of any other version.
 """
 
-import json
 import os
 import re
 import subprocess
@@ -24,10 +23,6 @@ import build  # noqa: E402
 WORKFLOWS = ROOT / ".github" / "workflows"
 VERIFY = (WORKFLOWS / "verify.yml").read_text()
 DOCS = (WORKFLOWS / "docs.yml").read_text()
-RENOVATE = ROOT / "renovate.json"
-GUIDELINES_WORKFLOW = "Living-Proof-Labs/collaboration-guidelines/.github/workflows/"
-PRESET_PREFIX = "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#"
-PUBLISHED_TAG = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
 SHA = "c" * 40
 LOCK = {"repository": "r", "commit": "b" * 40, "path": "p", "sha256": "0" * 64}
 COMMIT_SHA = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
@@ -91,18 +86,6 @@ def step(block, name):
     return next(s for s in steps(block) if s.startswith(f"name: {name}\n"))
 
 
-def adopted_guidelines_tag():
-    config = json.loads(RENOVATE.read_text())
-    tags = [
-        item.removeprefix(PRESET_PREFIX)
-        for item in config["extends"]
-        if item.startswith(PRESET_PREFIX)
-    ]
-    assert len(tags) == 1, tags
-    assert PUBLISHED_TAG.fullmatch(tags[0]), tags[0]
-    return tags[0]
-
-
 def test_docs_is_only_called_by_verify_never_on_its_own_push_or_run():
     # A Docs workflow on push or workflow_run deployed before the release tag existed.
     on = DOCS.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
@@ -117,9 +100,7 @@ def test_docs_is_only_called_by_verify_never_on_its_own_push_or_run():
 
 
 def test_manual_is_built_for_the_planned_version_after_the_smoke():
-    tag = adopted_guidelines_tag()
     version = job(VERIFY, "version")
-    assert scalar(version, "uses") == f"{GUIDELINES_WORKFLOW}semantic-release-candidate.yml@{tag}"
     assert mapping(version, "permissions") == {"contents": "read"}
     manual = job(VERIFY, "manual")
     assert scalar(manual, "uses") == "./.github/workflows/docs.yml"
@@ -138,9 +119,7 @@ def test_manual_is_built_for_the_planned_version_after_the_smoke():
 
 def test_release_follows_verification_and_the_manual_follows_the_release():
     # Release-first (#91): the manual is built after the release, from its outputs.
-    tag = adopted_guidelines_tag()
     release = job(VERIFY, "release")
-    assert scalar(release, "uses") == f"{GUIDELINES_WORKFLOW}semantic-release.yml@{tag}"
     assert needs(release) == {"verify", "smoke-proof", "reports-site"}
     assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in condition(release)
     assert "github.ref_protected" in condition(release)

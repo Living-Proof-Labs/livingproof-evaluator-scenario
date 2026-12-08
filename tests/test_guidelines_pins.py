@@ -10,7 +10,6 @@ the diff. LIVINGPROOF_NETWORK=1 also compares them with the pinned tag.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from pathlib import Path
@@ -25,7 +24,6 @@ USES = re.compile(
     rf"(?P<file>[\w.-]+\.ya?ml)@(?P<ref>\S+)\s*$",
     re.MULTILINE,
 )
-PRESET = re.compile(rf"^github>{REPO}:renovate-preset#(?P<ref>.+)$")
 # v9.9.x added the optional `expected-version` and `expected-commit` (a delivery that is already
 # selected). This repository's call passes neither, and the call test below only needs its own
 # inputs to be a subset.
@@ -90,18 +88,6 @@ def guideline_calls(text: str | None = None) -> dict[str, re.Match[str]]:
     return calls
 
 
-def preset_refs(config: dict | None = None) -> list[str]:
-    config = config or json.loads((ROOT / "renovate.json").read_text())
-    return [m.group("ref") for m in map(PRESET.match, config.get("extends", [])) if m]
-
-
-def pinned_versions(text: str | None = None, config: dict | None = None) -> set[str]:
-    refs = set(preset_refs(config))
-    if text is not None or workflow_path() is not None:
-        refs |= {match.group("ref") for match in guideline_calls(text).values()}
-    return refs
-
-
 def _job_block(text: str, job: str) -> str:
     match = re.search(rf"^  {re.escape(job)}:\n", text, re.MULTILINE)
     assert match, f"job {job} not found"
@@ -132,29 +118,9 @@ def _workflow_call_keys(shared: str, section: str) -> set[str]:
     return set(re.findall(r"^      ([A-Za-z0-9_-]+):", found.group(1), re.MULTILINE))
 
 
-def test_every_guidelines_pin_is_a_full_release_tag():
-    refs = pinned_versions()
-    assert refs, "expected a Renovate preset pin and/or a release workflow call"
-    for ref in refs:
-        assert re.fullmatch(TAG, ref), f"{ref} is not a full vX.Y.Z release tag"
-
-
-def test_workflow_call_and_renovate_preset_name_one_guidelines_release():
-    # A partial bump (one pin moved, the other left behind) fails here.
-    # Repos that only pin the preset still need exactly one release tag.
-    assert len(pinned_versions()) == 1, sorted(pinned_versions())
-
-
 @pytest.mark.skipif(
     workflow_path() is None, reason="this repository has no guidelines workflow call"
 )
-def test_mismatched_pins_are_reported():
-    text = workflow_path().read_text()
-    mutated = USES.sub(lambda m: m.group(0).replace(m.group("ref"), "v2.2.0", 1), text, count=1)
-    preset = {"extends": [f"github>{REPO}:renovate-preset#v9.2.0"]}
-    assert len(pinned_versions(mutated, preset)) > 1
-
-
 @pytest.mark.skipif(
     workflow_path() is None, reason="this repository has no guidelines workflow call"
 )

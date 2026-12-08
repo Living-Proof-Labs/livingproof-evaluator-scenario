@@ -1,8 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Inherits the shared policy: internal releases on the next bot run, external updates weekly, automerge off. Local manager and lock-maintenance choices are preserved.",
+  "description": "Batch routine internal updates with the shared consumer preset; local manager and lock-maintenance choices are preserved.",
   "extends": [
-    "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v9.21.3"
+    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v9.21.3"
   ],
   "enabledManagers": [
     "renovate-config",
