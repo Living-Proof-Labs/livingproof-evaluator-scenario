@@ -21,6 +21,7 @@ GATE_NEEDS = [
 ]
 # Jobs that deliberately sit outside the gate: they run only after a merge to main.
 OUTSIDE_GATE = [
+    "system-test",
     "release",
     "package-release",
     "publish-release",
@@ -136,3 +137,22 @@ def test_forecast_skip_does_not_propagate_past_candidate_packaging():
     assert "github.event_name != 'workflow_dispatch'" in job_condition("verify")
     assert "github.event_name == 'push'" in job_condition("release")
     assert "github.ref_protected" in job_condition("release")
+def test_system_test_is_non_required_and_uses_pinned_shared_workflow():
+    text = _text()
+    match = re.search(r"^  system-test:\n((?:[^\n]*\n)*?)(?=^  \S|\Z)", text, re.MULTILINE)
+    assert match, "verify.yml must define system-test"
+    system = match[1]
+    assert "name: system-test (not required)" in system
+    assert "needs: [package-candidate]" in system
+    assert "candidate-artifact: ${{ needs.package-candidate.outputs.artifact-name }}" in system
+    assert "image-ref:" not in system
+    use = re.search(
+        r"^    uses: Living-Proof-Labs/livingproof/\.github/workflows/system-test\.yml@([0-9a-f]{40}) # v\d+\.\d+\.\d+$",
+        system,
+        re.MULTILINE,
+    )
+    assert use, "system-test must pin Living-Proof-Labs/livingproof/.github/workflows/system-test.yml to a 40-hex SHA and tag comment"
+    gate = _gate_block(text)
+    needs = re.search(r"needs: \[([^\]]+)\]", gate).group(1)
+    assert "system-test" not in [n.strip() for n in needs.split(",")]
+    assert "system-test" not in GATE_NEEDS
