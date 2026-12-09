@@ -102,3 +102,37 @@ def test_gate_passes_only_on_complete_success():
                 assert (_run_gate(results, event).returncode == 0) is expect_ok, (event, job, bad)
     assert _run_gate({}, "pull_request").returncode != 0
     assert _run_gate({j: "success" for j in GATE_NEEDS}, "issue_comment").returncode != 0
+
+
+def test_forecast_skip_does_not_propagate_past_candidate_packaging():
+    # GitHub can propagate a skipped ancestor through the DAG's implicit success()
+    # check, even when the immediate dependency (package-candidate) succeeded.
+    # Keep each direct success condition but suppress the implicit check.
+    text = _text()
+
+    def job_condition(name):
+        after = text.split(f"\n  {name}:\n", 1)[1]
+        body = re.split(r"^  (?=[\w-]+:\s*$)", after, maxsplit=1, flags=re.MULTILINE)[0]
+        condition = re.search(r"^    if: ([^\n]*)(\n(?:      [^\n]*\n)*)", body, re.MULTILINE)
+        assert condition is not None, name
+        return condition.group(0)
+
+    for name, required in {
+        "verify": ("package-candidate",),
+        "smoke": ("verify",),
+        "smoke-proof": ("smoke",),
+        "reports-site": ("smoke-proof",),
+        "release": ("verify", "smoke-proof", "reports-site"),
+        "package-release": ("release",),
+        "publish-release": ("release", "package-release"),
+        "queue-pypi": ("release", "package-release", "publish-release"),
+        "manual-release": ("release", "publish-release"),
+    }.items():
+        condition = job_condition(name)
+        assert "!cancelled()" in condition, name
+        for dependency in required:
+            assert f"needs.{dependency}.result == 'success'" in condition, (name, dependency)
+
+    assert "github.event_name != 'workflow_dispatch'" in job_condition("verify")
+    assert "github.event_name == 'push'" in job_condition("release")
+    assert "github.ref_protected" in job_condition("release")
