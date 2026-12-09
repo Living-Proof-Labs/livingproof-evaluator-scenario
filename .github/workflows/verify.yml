@@ -122,7 +122,7 @@ jobs:
       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.21.3
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v10.0.3
     with:
       replay-tag: ${{ inputs.release_tag || '' }}
   manual:
@@ -165,7 +165,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@d5d12b383e960ef3bbf4604600c17bbe93b7d4a1 # v6.1.4
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
     with:
       definitions: tests/consumer/*.toml
       # The robot under test is the pinned G1 (the peeled commit of livingproof-unitree-g1
@@ -244,7 +244,7 @@ jobs:
           path: artifacts/smoke-report
       - name: Place the thresholds the report cites under media
         run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
-      - uses: Living-Proof-Labs/verification-reports-action/site@d5d12b383e960ef3bbf4604600c17bbe93b7d4a1 # v6.1.4
+      - uses: Living-Proof-Labs/verification-reports-action/site@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
         with:
           runs-dir: artifacts/smoke-report
           output-dir: artifacts/reports-site/reports
@@ -296,7 +296,7 @@ jobs:
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.3
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v10.0.3
     with:
       draft-release: true
   package-release:
@@ -369,7 +369,7 @@ jobs:
           printf '%s  SHA256SUMS\n' "$CHECKSUM_DIGEST" | sha256sum --check --strict
           sha256sum --check --strict SHA256SUMS
       - name: Publish verified distributions and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@59cec5fde43b3a7dc12e5fb920787ae98be34c98 # v10.0.3
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -399,7 +399,7 @@ jobs:
       group: scenario-pypi-queue-${{ github.sha }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@edf00a0e76970a277b564730a04556ad52cff186 # v1.0.1
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@0b04d5f1df5ba15dd58831a35e4004f4e1dfe796 # v1.2.1
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
