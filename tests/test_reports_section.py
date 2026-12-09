@@ -159,7 +159,7 @@ def reset_evidence():
             "verify (arm64, ubuntu)",
             "Repository verification gate",
             "Reports section",
-            "release / release",
+            "publish-release",
             "Released Reports Action / Scenario only / collect",
             "Scenario smoke provenance",
             "manual-release / build",
