@@ -137,6 +137,8 @@ def test_forecast_skip_does_not_propagate_past_candidate_packaging():
     assert "github.event_name != 'workflow_dispatch'" in job_condition("verify")
     assert "github.event_name == 'push'" in job_condition("release")
     assert "github.ref_protected" in job_condition("release")
+
+
 def test_system_test_is_non_required_and_uses_pinned_shared_workflow():
     text = _text()
     match = re.search(r"^  system-test:\n((?:[^\n]*\n)*?)(?=^  \S|\Z)", text, re.MULTILINE)
@@ -151,7 +153,9 @@ def test_system_test_is_non_required_and_uses_pinned_shared_workflow():
         system,
         re.MULTILINE,
     )
-    assert use, "system-test must pin Living-Proof-Labs/livingproof/.github/workflows/system-test.yml to a 40-hex SHA and tag comment"
+    assert use, (
+        "system-test must pin Living-Proof-Labs/livingproof/.github/workflows/system-test.yml to a 40-hex SHA and tag comment"
+    )
     gate = _gate_block(text)
     needs = re.search(r"needs: \[([^\]]+)\]", gate).group(1)
     assert "system-test" not in [n.strip() for n in needs.split(",")]
