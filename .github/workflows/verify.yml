@@ -74,7 +74,10 @@ jobs:
           if-no-files-found: error
   verify:
     needs: package-candidate
-    if: github.event_name != 'workflow_dispatch'
+    # The version forecast is intentionally skipped in the merge queue and on main.
+    if: >-
+      !cancelled() && needs.package-candidate.result == 'success' &&
+      github.event_name != 'workflow_dispatch'
     permissions:
       contents: read
       checks: write
@@ -213,8 +216,9 @@ jobs:
     # The nested workflow installs the evaluator in jobs that have contents: read and no
     # token in their environment. Only its comment job writes, and comment: false skips it.
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      !cancelled() && needs.verify.result == 'success' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
       pull-requests: write
@@ -233,6 +237,7 @@ jobs:
   smoke-proof:
     name: Scenario smoke provenance
     needs: smoke
+    if: ${{ !cancelled() && needs.smoke.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -282,6 +287,7 @@ jobs:
     # artifact, so a report that cannot be published fails here and not at deploy.
     # History is restored only when the manual job packages the manual for Pages.
     needs: smoke-proof
+    if: ${{ !cancelled() && needs.smoke-proof.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -345,6 +351,10 @@ jobs:
     # Release-first (#91): verification gates the release; the manual is built after it.
     needs: [verify, smoke-proof, reports-site]
     if: >-
+      !cancelled() &&
+      needs.verify.result == 'success' &&
+      needs.smoke-proof.result == 'success' &&
+      needs.reports-site.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
@@ -355,6 +365,8 @@ jobs:
   package-release:
     needs: release
     if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
       needs.release.outputs.draft-created == 'true' &&
@@ -429,6 +441,9 @@ jobs:
   publish-release:
     needs: [release, package-release]
     if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
+      needs.package-release.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
       needs.release.outputs.draft-created == 'true' &&
@@ -466,6 +481,8 @@ jobs:
     # The separate receiver waits for this exact sender job.
     needs: [release, package-release, publish-release]
     if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
       needs.release.outputs.draft-created == 'true' &&
@@ -492,6 +509,7 @@ jobs:
     # built only when this push published tag v<version> at github.sha.
     needs: [release, publish-release]
     if: >-
+      !cancelled() &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.release.result == 'success' &&
       needs.release.outputs.draft-created == 'true' &&
