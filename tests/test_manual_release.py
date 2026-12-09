@@ -284,7 +284,7 @@ class TestManualVersion:
 class TestPublishedIdentity:
     def test_a_release_records_release_tag_and_version(self):
         env = {"GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "1"}
-        identity = build.build_identity("1.7.0", SHA, False, "1.7.0", LOCK, env)
+        identity = build.build_identity("1.7.0", SHA, False, "1.7.0", env)
         assert identity["release_tag"] == "v1.7.0"
         assert identity["version"] == "1.7.0"
         assert identity["source_commit"] == SHA
@@ -295,7 +295,7 @@ class TestPublishedIdentity:
 
     def test_a_preview_or_local_build_claims_no_release_tag(self):
         for version in ("1.7.1-pr.74.9.1", "development"):
-            identity = build.build_identity(version, SHA, False, "1.7.1-dev.3", LOCK, {})
+            identity = build.build_identity(version, SHA, False, "1.7.1-dev.3", {})
             assert "release_tag" not in identity
             assert identity["version"] == version
 

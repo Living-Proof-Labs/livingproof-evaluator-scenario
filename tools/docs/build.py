@@ -9,7 +9,6 @@ for a stable release, `release_tag` in build.json, and shows "Docs: v<version>".
 local build has no MANUAL_VERSION, says "development" and is never deployed.
 """
 
-import hashlib
 import importlib.metadata
 import inspect
 import json
@@ -18,7 +17,6 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
 REPO = "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario"
@@ -49,14 +47,13 @@ def manual_version(env, installed):
     return version
 
 
-def build_identity(version, sha, dirty, package_version, lock, env):
+def build_identity(version, sha, dirty, package_version, env):
     """The machine-readable build identity published as build.json."""
     identity = {
         "source_commit": sha,
         "source_dirty": dirty,
         "version": version,
         "package_version": package_version,
-        "brand": lock,
     }
     if STABLE.fullmatch(version):
         identity["release_tag"] = f"v{version}"
@@ -104,18 +101,18 @@ def main():
     if root.exists():
         shutil.rmtree(root)
     shutil.copytree("docs", root)
-    lock = json.loads(Path("docs-brand.lock.json").read_text())
-    url = f"https://raw.githubusercontent.com/{lock['repository']}/{lock['commit']}/{lock['path']}"
-    with urllib.request.urlopen(url, timeout=30) as response:
-        brand = response.read()
-    if hashlib.sha256(brand).hexdigest() != lock["sha256"]:
-        raise ValueError("Shared brand checksum mismatch")
+    staged = Path(os.environ.get("DOCS_BRAND_CSS") or "artifacts/docs-brand.css")
+    if not staged.is_file():
+        raise FileNotFoundError(f"Missing staged brand.css at {staged}; set DOCS_BRAND_CSS")
+    brand = staged.read_bytes()
+    if not brand.strip():
+        raise ValueError(f"Staged brand.css at {staged} is empty")
     (root / "assets").mkdir()
     (root / "assets/brand.css").write_bytes(brand)
     sha = output("git", "rev-parse", "HEAD")
     dirty = bool(output("git", "status", "--porcelain"))
     version = manual_version(os.environ, importlib.metadata.version(result.DISTRIBUTION))
-    identity = build_identity(version, sha, dirty, result.package_version(), lock, os.environ)
+    identity = build_identity(version, sha, dirty, result.package_version(), os.environ)
     (root / "build.json").write_text(json.dumps(identity, indent=2) + "\n")
     (root / "version.md").write_text(version_page(version, sha, result.package_version()))
     license_text = Path("LICENSE").read_text()
