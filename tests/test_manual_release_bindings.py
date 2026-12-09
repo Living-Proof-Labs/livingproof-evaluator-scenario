@@ -25,7 +25,7 @@ SHA = "a" * 40
 OTHER = "b" * 40
 EXPECTED_SKIPS = {
     "push": ["manual", "version"],
-    "workflow_dispatch": ["reports-site", "smoke", "smoke-proof", "verify"],
+    "workflow_dispatch": ["package-candidate", "reports-site", "smoke", "smoke-proof", "verify"],
     "merge_group": ["manual", "version"],
 }
 
@@ -149,13 +149,33 @@ def test_the_gate_skips_are_exactly_the_documented_ones():
         ("push", ["version", "manual"], True),
         ("push", ["manual"], True),
         ("push", ["smoke-proof"], False),
-        ("workflow_dispatch", ["verify", "smoke", "smoke-proof", "reports-site"], True),
-        ("workflow_dispatch", ["verify", "smoke", "smoke-proof", "reports-site", "manual"], False),
-        ("workflow_dispatch", ["verify", "smoke", "smoke-proof", "reports-site", "version"], False),
+        (
+            "workflow_dispatch",
+            ["verify", "package-candidate", "smoke", "smoke-proof", "reports-site"],
+            True,
+        ),
+        (
+            "workflow_dispatch",
+            ["verify", "package-candidate", "smoke", "smoke-proof", "reports-site", "manual"],
+            False,
+        ),
+        (
+            "workflow_dispatch",
+            ["verify", "package-candidate", "smoke", "smoke-proof", "reports-site", "version"],
+            False,
+        ),
     ],
 )
 def test_the_gate_lets_each_event_skip_only_its_own_jobs(event, skipped, passes):
-    jobs = ["verify", "version", "manual", "smoke", "smoke-proof", "reports-site"]
+    jobs = [
+        "verify",
+        "version",
+        "package-candidate",
+        "manual",
+        "smoke",
+        "smoke-proof",
+        "reports-site",
+    ]
     results = {j: "skipped" if j in skipped else "success" for j in jobs}
     assert gate(results, event) is passes
 

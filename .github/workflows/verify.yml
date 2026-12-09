@@ -29,8 +29,55 @@ concurrency:
   # Main runs release and deploy the manual, so only pull requests cancel.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  package-candidate:
+    needs: version
+    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && (needs.version.result == 'success' || needs.version.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:4.0.4-development@sha256:cbfe5d852ab1f5b50b2f65689f614afeefbd8af1c686d98864676557cfa2b00f
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      artifact-id: ${{ steps.asset.outputs.artifact-id }}
+      artifact-name: scenario-candidate-dist-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+      version: ${{ steps.package.outputs.version }}
+      wheel-name: ${{ steps.package.outputs.wheel-name }}
+      wheel-sha256: ${{ steps.package.outputs.wheel-sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Trust the workspace checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Build wheel, source archive and checksums
+        id: package
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@0b04d5f1df5ba15dd58831a35e4004f4e1dfe796 # v1.2.1
+        with:
+          out-dir: dist
+          smoke-import: livingproof_evaluator_scenario
+          version: ${{ needs.version.outputs.pep440-version }}
+      - name: Upload candidate distributions
+        id: asset
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: scenario-candidate-dist-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
   verify:
-    if: github.event_name != 'workflow_dispatch'
+    needs: package-candidate
+    # The version forecast is intentionally skipped in the merge queue and on main.
+    if: >-
+      !cancelled() && needs.package-candidate.result == 'success' &&
+      github.event_name != 'workflow_dispatch'
     permissions:
       contents: read
       checks: write
@@ -68,12 +115,21 @@ jobs:
       # run there too, with the pytest release the lock holds.
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       - run: uvx --from pytest==9.0.3 pytest -q -p no:cacheprovider tests/test_read_release.py
-      - name: Build and exercise development distributions
-        run: bash tools/in_image.sh bash scripts/package-scenario.sh "$RUNNER_TEMP/scenario-development"
-      # The receiver's clean installs from the public index, on archives built from this checkout.
-      # The receiver itself runs only on main.
-      - name: Install each development archive in a fresh environment from the index
-        run: bash tools/in_image.sh bash scripts/check-pypi-archives.sh "$RUNNER_TEMP/scenario-development"
+      - name: Download the exact candidate distributions
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package-candidate.outputs.artifact-id }}
+          path: dist/
+          merge-multiple: true
+      - name: Check and exercise the exact candidate archives
+        env:
+          WHEEL: ${{ needs.package-candidate.outputs.wheel-name }}
+          WHEEL_SHA256: ${{ needs.package-candidate.outputs.wheel-sha256 }}
+          VERSION: ${{ needs.package-candidate.outputs.version }}
+        run: |
+          (cd dist && printf '%s  %s\n' "$WHEEL_SHA256" "$WHEEL" | sha256sum --strict -c -)
+          bash tools/in_image.sh bash scripts/package-scenario.sh "$GITHUB_WORKSPACE/dist" "$VERSION" "" "" verify-only
+          bash tools/in_image.sh bash scripts/check-pypi-archives.sh "$GITHUB_WORKSPACE/dist" "$VERSION"
       - name: Publish test results
         id: report
         if: ${{ !cancelled() }}
@@ -160,8 +216,9 @@ jobs:
     # The nested workflow installs the evaluator in jobs that have contents: read and no
     # token in their environment. Only its comment job writes, and comment: false skips it.
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      !cancelled() && needs.verify.result == 'success' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
       pull-requests: write
@@ -180,6 +237,7 @@ jobs:
   smoke-proof:
     name: Scenario smoke provenance
     needs: smoke
+    if: ${{ !cancelled() && needs.smoke.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -229,6 +287,7 @@ jobs:
     # artifact, so a report that cannot be published fails here and not at deploy.
     # History is restored only when the manual job packages the manual for Pages.
     needs: smoke-proof
+    if: ${{ !cancelled() && needs.smoke-proof.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -256,13 +315,13 @@ jobs:
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version, manual, smoke, smoke-proof, reports-site]
+    needs: [verify, version, package-candidate, manual, smoke, smoke-proof, reports-site]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "smoke", "smoke-proof", "reports-site"], "merge_group": ["version", "manual"]}'
+      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "package-candidate", "smoke", "smoke-proof", "reports-site"], "merge_group": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
@@ -292,6 +351,10 @@ jobs:
     # Release-first (#91): verification gates the release; the manual is built after it.
     needs: [verify, smoke-proof, reports-site]
     if: >-
+      !cancelled() &&
+      needs.verify.result == 'success' &&
+      needs.smoke-proof.result == 'success' &&
+      needs.reports-site.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
@@ -302,6 +365,8 @@ jobs:
   package-release:
     needs: release
     if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
       needs.release.outputs.draft-created == 'true' &&
@@ -311,10 +376,16 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:4.0.4-development@sha256:cbfe5d852ab1f5b50b2f65689f614afeefbd8af1c686d98864676557cfa2b00f
+      options: --user root
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 12
     outputs:
       artifact-id: ${{ steps.retain.outputs.artifact-id }}
-      checksum-digest: ${{ steps.package.outputs.checksum-digest }}
+      checksum-digest: ${{ steps.seal.outputs.checksum-digest }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -322,30 +393,57 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - name: Build and verify the exact tagged Python distributions
-        id: package
+      - name: Trust the workspace checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Verify the exact tagged checkout
         env:
-          RELEASE_SOURCE: ${{ needs.release.outputs.commit }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
           RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
+          SOURCE_COMMIT: ${{ needs.release.outputs.commit }}
         run: |
-          test "$RELEASE_SOURCE" = "$GITHUB_SHA"
-          bash tools/in_image.sh bash scripts/package-scenario.sh "$RUNNER_TEMP/scenario-dist" \
-            "$RELEASE_VERSION" "$RELEASE_TAG" "$RELEASE_SOURCE"
-          digest="$(sha256sum "$RUNNER_TEMP/scenario-dist/SHA256SUMS" | cut -d ' ' -f 1)"
-          printf 'checksum-digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          [[ "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "$RELEASE_VERSION" != 0.0.0
+          test "$RELEASE_TAG" = "v$RELEASE_VERSION"
+          test "$SOURCE_COMMIT" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$SOURCE_COMMIT"
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Build wheel, source archive and checksums
+        id: package
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@0b04d5f1df5ba15dd58831a35e4004f4e1dfe796 # v1.2.1
+        with:
+          out-dir: dist
+          smoke-import: livingproof_evaluator_scenario
+      - name: Check exact release archive identity and seal the checksum manifest
+        id: seal
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          BUILT_VERSION: ${{ steps.package.outputs.version }}
+          WHEEL: ${{ steps.package.outputs.wheel-name }}
+          WHEEL_SHA256: ${{ steps.package.outputs.wheel-sha256 }}
+        run: |
+          test "$BUILT_VERSION" = "$RELEASE_VERSION"
+          test "$WHEEL" = "livingproof_evaluator_scenario-$RELEASE_VERSION-py3-none-any.whl"
+          (cd dist && printf '%s  %s\n' "$WHEEL_SHA256" "$WHEEL" | sha256sum --strict -c -)
+          bash scripts/package-scenario.sh "$PWD/dist" "$RELEASE_VERSION" "" "" verify-only
+          digest="$(sha256sum dist/SHA256SUMS)"
+          printf 'checksum-digest=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Retain only the verified Python release files
         id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: verified-python-dist-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/scenario-dist/
+          path: dist/
           if-no-files-found: error
           retention-days: 30
 
   publish-release:
     needs: [release, package-release]
     if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
+      needs.package-release.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
       needs.release.outputs.draft-created == 'true' &&
@@ -383,6 +481,8 @@ jobs:
     # The separate receiver waits for this exact sender job.
     needs: [release, package-release, publish-release]
     if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected &&
       needs.release.outputs.draft-created == 'true' &&
@@ -409,6 +509,7 @@ jobs:
     # built only when this push published tag v<version> at github.sha.
     needs: [release, publish-release]
     if: >-
+      !cancelled() &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.release.result == 'success' &&
       needs.release.outputs.draft-created == 'true' &&

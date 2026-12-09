@@ -19,8 +19,15 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 for archive in "$dist"/*.whl "$dist"/*.tar.gz; do
   venv=$(mktemp -d -p "$scratch")
-  uv --no-config venv --python 3.12 --no-python-downloads "$venv"
-  uv --no-config --no-cache pip install --index-url https://pypi.org/simple/ --python "$venv/bin/python" "$archive"
-  uv --no-config pip check --python "$venv/bin/python"
+  if [[ "$version" == *.dev* ]]; then
+    # Candidate forecasts may contain a decimal serial wider than uv supports.
+    python3.12 -m venv "$venv"
+    "$venv/bin/python" -m pip install --index-url https://pypi.org/simple/ "$archive"
+    "$venv/bin/python" -m pip check
+  else
+    uv --no-config venv --python 3.12 --no-python-downloads "$venv"
+    uv --no-config --no-cache pip install --index-url https://pypi.org/simple/ --python "$venv/bin/python" "$archive"
+    uv --no-config pip check --python "$venv/bin/python"
+  fi
   bash "$repo/scripts/check-scenario-install.sh" "$venv/bin/python" "$version"
 done
