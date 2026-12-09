@@ -146,7 +146,7 @@ def choose_reset_report(api, repository, commit, tag):
         job(name, prefix=True)
     job("Repository verification gate")
     job("Reports section")
-    package = job("release / release")
+    package = job("publish-release")
     if not _time(package.get("started_at")) <= published <= _time(package.get("completed_at")):
         raise ValueError("The original attempt did not publish the exact stable release")
     collect = job("Released Reports Action / Scenario only / collect")
