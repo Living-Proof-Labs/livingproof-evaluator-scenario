@@ -1,11 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""collaboration-guidelines bumps move every consumer pin together and keep the release interface.
+"""Check the pinned Release Action workflow interface and caller permissions.
 
-Proposed by Vera in the capability-verifier#72 review (guidelines bump checklist items 2, 3 and 6),
-adapted for this repository. Offline: the shared release interface is recorded here and checked
-against the workflow call when this repo has one. When a guidelines release changes
-`semantic-release.yml` inputs or outputs, update SHARED_RELEASE_* in the same PR, after reading
-the diff. LIVINGPROOF_NETWORK=1 also compares them with the pinned tag.
+LIVINGPROOF_NETWORK=1 also checks the declared inputs and outputs at the pinned commit.
 """
 
 from __future__ import annotations
@@ -17,11 +13,11 @@ from pathlib import Path
 import pytest
 from github_fetch import fetch
 
-REPO = "Living-Proof-Labs/collaboration-guidelines"
+REPO = "Living-Proof-Labs/release-action"
 TAG = r"v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
 USES = re.compile(
     rf"^\s+uses:\s*{re.escape(REPO)}/\.github/workflows/"
-    rf"(?P<file>[\w.-]+\.ya?ml)@(?P<ref>\S+)\s*$",
+    rf"(?P<file>[\w.-]+\.ya?ml)@(?P<ref>[0-9a-f]{{40}})[ \t]+#[ \t]+{TAG}[ \t]*$",
     re.MULTILINE,
 )
 # v9.9.x added the optional `expected-version` and `expected-commit` (a delivery that is already
@@ -66,24 +62,14 @@ def _root() -> Path:
 ROOT = _root()
 
 
-def workflow_path() -> Path | None:
-    for name in (".github/workflows/verify.yml", ".github/workflows/release.yml"):
-        path = ROOT / name
-        if path.is_file() and USES.search(path.read_text()):
-            return path
-    return None
+WORKFLOW = ROOT / ".github" / "workflows" / "verify.yml"
 
 
-def guideline_calls(text: str | None = None) -> dict[str, re.Match[str]]:
-    path = workflow_path()
-    if text is None:
-        if path is None:
-            return {}
-        text = path.read_text()
+def release_calls(text: str) -> dict[str, re.Match[str]]:
     calls: dict[str, re.Match[str]] = {}
     for match in USES.finditer(text):
         headers = re.findall(r"^  ([A-Za-z0-9_-]+):\s*$", text[: match.start()], re.MULTILINE)
-        assert headers, "expected a job name above the guidelines workflow call"
+        assert headers, "expected a job name above the release workflow call"
         calls[headers[-1]] = match
     return calls
 
@@ -118,18 +104,14 @@ def _workflow_call_keys(shared: str, section: str) -> set[str]:
     return set(re.findall(r"^      ([A-Za-z0-9_-]+):", found.group(1), re.MULTILINE))
 
 
-@pytest.mark.skipif(
-    workflow_path() is None, reason="this repository has no guidelines workflow call"
-)
-@pytest.mark.skipif(
-    workflow_path() is None, reason="this repository has no guidelines workflow call"
-)
 def test_release_call_uses_only_the_shared_interface():
-    path = workflow_path()
-    text = path.read_text()
-    calls = guideline_calls(text)
-    assert calls, "expected a job that uses the shared semantic-release workflow"
-    assert "semantic-release.yml" in {match.group("file") for match in calls.values()}
+    text = WORKFLOW.read_text()
+    calls = release_calls(text)
+    assert {name: match.group("file") for name, match in calls.items()} == {
+        "version": "semantic-release-candidate.yml",
+        "release": "semantic-release.yml",
+    }
+    assert len({match.group("ref") for match in calls.values()}) == 1
     for name, match in calls.items():
         assert match.group("file") in SHARED_INTERFACES, match.group("file")
         inputs, outputs, contents = SHARED_INTERFACES[match.group("file")]
@@ -140,11 +122,8 @@ def test_release_call_uses_only_the_shared_interface():
         assert used <= outputs, sorted(used - outputs)
 
 
-@pytest.mark.skipif(
-    workflow_path() is None, reason="this repository has no guidelines workflow call"
-)
 def test_an_unknown_release_output_is_reported():
-    text = workflow_path().read_text()
+    text = WORKFLOW.read_text()
     mutated = (
         text + "\n# needs.release.outputs.tag\n"
         if "needs.release.outputs" in text
@@ -158,11 +137,8 @@ def test_an_unknown_release_output_is_reported():
 
 
 @pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
-@pytest.mark.skipif(
-    workflow_path() is None, reason="this repository has no guidelines workflow call"
-)
 def test_recorded_interface_matches_the_pinned_shared_workflow():
-    calls = guideline_calls()
+    calls = release_calls(WORKFLOW.read_text())
     refs = {match.group("ref") for match in calls.values()}
     (ref,) = refs
     for file in {match.group("file") for match in calls.values()}:

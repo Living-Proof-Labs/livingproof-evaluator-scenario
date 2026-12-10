@@ -178,7 +178,7 @@ jobs:
       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@v9.21.3
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@d344c3ab5fd51db5529dde3e2f69bbc07a660320 # v1.5.0
     with:
       replay-tag: ${{ inputs.release_tag || '' }}
   manual:
@@ -371,7 +371,7 @@ jobs:
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.3
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@d344c3ab5fd51db5529dde3e2f69bbc07a660320 # v1.5.0
     with:
       draft-release: true
   package-release:
