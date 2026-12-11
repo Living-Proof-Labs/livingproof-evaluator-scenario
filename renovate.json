@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Batch routine internal updates with the shared consumer preset; local manager and lock-maintenance choices are preserved.",
   "extends": [
-    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v10.0.1"
+    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v10.0.11"
   ],
   "enabledManagers": [
     "renovate-config",
@@ -13,5 +13,34 @@
     "pip-compile",
     "custom.regex",
     "pep621"
+  ],
+  "packageRules": [
+    {
+      "description": "Move Reports Action, the consumer lock and documented smoke pins together in a reviewed migration.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "Living-Proof-Labs/verification-reports-action"
+      ],
+      "matchFileNames": [
+        ".github/workflows/docs.yml",
+        ".github/workflows/verify.yml"
+      ],
+      "allowedVersions": "/^v6\\.1\\.4$/"
+    },
+    {
+      "description": "Update the dev-only Evaluator wheel within the v1 schema contract until Scenario migrates.",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDatasources": [
+        "pypi"
+      ],
+      "matchPackageNames": [
+        "livingproof-evaluator"
+      ],
+      "allowedVersions": "<2"
+    }
   ]
 }
