@@ -424,3 +424,25 @@ def test_a_recorded_world_digest_must_be_the_checkouts(tmp_path):
     manifest["world"]["sha256"] = UNKNOWN_WORLD
     with pytest.raises(EvaluationError, match="has sha256"):
         catalog_inputs(manifest, specs, worlds)
+
+
+@pytest.mark.parametrize(
+    ("time_limit", "printed"),
+    [(2.605, "2.605"), (2.619, "2.619"), (2.61, "2.61"), (27.0, "27.00")],
+)
+def test_a_summary_prints_the_limit_that_was_graded(tmp_path, time_limit, printed):
+    manifest = _copy(tmp_path, "into-wall")
+    _rewrite(
+        manifest,
+        lambda m: m["parameters"].update(
+            time_limit=time_limit, lateral_limit=0.4875, fall_height=0.0505
+        ),
+    )
+    document, _ = _grade(manifest, tmp_path)
+    steps = _steps(document)
+    assert (
+        steps[EXIT]["summary"].endswith(f" {printed} s")
+        or f" {printed} s limit" in (steps[EXIT]["summary"])
+    )
+    assert " > 0.4875 m at " in steps[LATERAL]["summary"]
+    assert " >= 0.0505 m, lowest at " in steps[FALL]["summary"]
