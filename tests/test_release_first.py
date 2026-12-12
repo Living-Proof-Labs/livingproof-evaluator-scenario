@@ -12,7 +12,7 @@ import re
 
 from test_manual_release import VERIFY, condition, job, needs
 
-VERIFICATION = {"verify", "smoke-proof", "reports-site"}
+VERIFICATION = {"verify"}
 PUBLISHED_AT_THIS_COMMIT = (
     "needs.release.result == 'success'",
     "needs.release.outputs.draft-created == 'true'",

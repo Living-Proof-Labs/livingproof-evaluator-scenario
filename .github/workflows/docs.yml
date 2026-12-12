@@ -20,12 +20,6 @@ on:
       plan-attempt:
         type: string
         required: true
-      reset-report-history:
-        type: boolean
-        default: false
-      reset-release-tag:
-        type: string
-        default: ''
     outputs:
       pages-commit:
         value: ${{ jobs.build.outputs.pages-commit }}
@@ -48,11 +42,8 @@ permissions:
 jobs:
   build:
     # No published development image yet; same hosted fallback as Verify.
-    # actions: read lets a Pages retry download the smoke report of the
-    # successful Verify push for this commit.
     permissions:
       contents: read
-      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -79,8 +70,6 @@ jobs:
           EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PLAN_RUN: ${{ inputs.plan-run }}
           PLAN_ATTEMPT: ${{ inputs.plan-attempt }}
-          RESET_REPORT_HISTORY: ${{ inputs.reset-report-history }}
-          RESET_RELEASE_TAG: ${{ inputs.reset-release-tag }}
         run: |
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
@@ -89,12 +78,6 @@ jobs:
           test "$PLAN_RUN" = "$GITHUB_RUN_ID"
           test "$PLAN_ATTEMPT" = "$GITHUB_RUN_ATTEMPT"
           test -n "$MANUAL_VERSION"
-          if [[ "${RESET_REPORT_HISTORY:-false}" == true ]]; then
-            test "$GITHUB_REPOSITORY" = Living-Proof-Labs/livingproof-evaluator-scenario
-            test "$GITHUB_EVENT_NAME" = workflow_dispatch
-            test "$GITHUB_REF" = refs/heads/main
-            test "$RESET_RELEASE_TAG" = "v$MANUAL_VERSION"
-          fi
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           python-version: '3.12'
@@ -128,72 +111,6 @@ jobs:
           destination: artifacts/docs-brand.css
       - run: task docs:build
       - run: task docs:verify
-      # A published manual includes the reports of the Verify run for this commit.
-      # Push and same-repository PR runs read this run's own smoke artifact; a Pages
-      # retry (workflow_dispatch) chooses the commit's successful push to main by a
-      # script that refuses any other run. Page checks run first because the
-      # reporter's pages carry their own markup and stylesheet.
-      - name: Choose the Verify run that wrote the reports
-        id: report-run
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          EVENT_RUN: ''
-          PUBLISH_COMMIT: ${{ inputs.source-commit }}
-          RESET_RELEASE_TAG: ${{ inputs.reset-report-history && inputs.reset-release-tag || '' }}
-        run: python3 tools/docs/reports_section.py select-run
-      - name: Download the Scenario smoke report
-        if: (github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: scenario-smoke-report
-          path: artifacts/smoke-report
-      - name: Download the Scenario smoke report from the Verify push
-        if: github.event_name == 'workflow_dispatch' && !inputs.reset-report-history
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: scenario-smoke-report
-          path: artifacts/smoke-report
-          run-id: ${{ steps.report-run.outputs.id }}
-          github-token: ${{ github.token }}
-      - name: Check out the pinned shared artifact transport
-        if: github.event_name == 'workflow_dispatch' && inputs.reset-report-history
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: Living-Proof-Labs/verification-reports-action
-          ref: dd2455e0f83b0374602f3825a2013570d0563c9c # v6.1.2
-          persist-credentials: false
-          path: .report-artifact-transport
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            src/reports_backup.py
-            src/reports_restore.py
-      - name: Verify and extract the exact report ZIP from the release attempt
-        if: github.event_name == 'workflow_dispatch' && inputs.reset-report-history
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          REPORT_ARTIFACT_ID: ${{ steps.report-run.outputs.artifact-id }}
-          REPORT_ARTIFACT_DIGEST: ${{ steps.report-run.outputs.artifact-digest }}
-          PYTHONPATH: ${{ github.workspace }}/.report-artifact-transport/src
-        run: python3 tools/docs/reports_section.py download-reset-report artifacts/smoke-report
-      - name: Place the thresholds the report cites under media
-        if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
-        run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
-      - name: Build the reports section
-        id: reports
-        if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
-        uses: Living-Proof-Labs/verification-reports-action/site@d5d12b383e960ef3bbf4604600c17bbe93b7d4a1 # v6.1.4
-        with:
-          runs-dir: artifacts/smoke-report
-          output-dir: artifacts/reports-site/reports
-          site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
-          upload-artifact: 'false'
-          reset-history: ${{ inputs.reset-report-history && 'true' || 'false' }}
-      - name: Add the reports section to the checked manual
-        if: ((github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) || github.event_name == 'workflow_dispatch')
-        env:
-          REPORTS_DIR: ${{ steps.reports.outputs.reports-dir }}
-        run: python3 tools/docs/reports_section.py add-reports artifacts/site
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: docs-${{ inputs.source-commit }}-${{ github.run_attempt }}

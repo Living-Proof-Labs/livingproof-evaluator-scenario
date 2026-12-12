@@ -18,10 +18,6 @@ on:
         description: Existing published stable release tag (vX.Y.Z) for a current-main Pages retry
         required: true
         type: string
-      reset_report_history:
-        description: Start this released manual's reports from its verified current results only
-        default: false
-        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -184,17 +180,9 @@ jobs:
   manual:
     # Pull request preview from the candidate, and the workflow_dispatch retry of an
     # existing published tag. A main push builds manual-release after the release (#91).
-    # Wait for the smoke on same-repository PRs so the preview includes its report.
-    # workflow_dispatch and fork PRs skip the smoke; the job still runs, and the docs
-    # build looks up the main push run on a retry.
-    needs: [version, smoke-proof]
+    needs: version
     if: >-
-      always() &&
       needs.version.result == 'success' &&
-      (needs.smoke-proof.result == 'success' ||
-       (needs.smoke-proof.result == 'skipped' &&
-        (github.event_name == 'workflow_dispatch' ||
-         github.event_name == 'pull_request'))) &&
       ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
        (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'))
     permissions:
@@ -206,111 +194,8 @@ jobs:
       version: ${{ needs.version.outputs.semver-version }}
       plan-run: ${{ needs.version.outputs.run-id }}
       plan-attempt: ${{ needs.version.outputs.run-attempt }}
-      reset-report-history: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_report_history }}
-      reset-release-tag: ${{ inputs.release_tag || '' }}
-  smoke:
-    name: Released Reports Action / Scenario only
-    needs: verify
-    # Same-repository pull requests, merge groups and main. A fork's token is read-only and
-    # the released workflow declares pull-requests: write, so a fork's change is not run here.
-    # The nested workflow installs the evaluator in jobs that have contents: read and no
-    # token in their environment. Only its comment job writes, and comment: false skips it.
-    if: >-
-      !cancelled() && needs.verify.result == 'success' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    permissions:
-      contents: read
-      pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@d5d12b383e960ef3bbf4604600c17bbe93b7d4a1 # v6.1.4
-    with:
-      definitions: tests/consumer/*.toml
-      # The robot under test is the pinned G1 (the peeled commit of livingproof-unitree-g1
-      # v2.3.34), as in the Action's own smoke. Without these inputs the Action grades the
-      # caller, which is this evaluator, as the robot and refuses it before any trial.
-      repository: Living-Proof-Labs/livingproof-unitree-g1
-      ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7
-      artifact-name: scenario-smoke-report
-      media: true
-      comment: false
-      evaluators: Living-Proof-Labs/livingproof-evaluator-scenario@${{ github.event.pull_request.head.sha || github.sha }}/livingproof-evaluator.json
-  smoke-proof:
-    name: Scenario smoke provenance
-    needs: smoke
-    if: ${{ !cancelled() && needs.smoke.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: scenario-smoke-report-plan
-          path: artifacts/smoke-plan
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: scenario-smoke-report
-          path: artifacts/smoke-report
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: "*evaluator-results-livingproof-scenario*"
-          path: artifacts/smoke-provenance
-      - name: Link the rendered report
-        run: |
-          {
-            echo "### Scenario report"
-            echo "Open \`report.html\` from the \`scenario-smoke-report\` artifact (30 days): ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}#artifacts"
-            echo "It is the released Reports Action's report for the one-trial G1 smoke, evaluated by this commit. A robot FAIL in it is expected and is not this check's result. When Verify releases this commit on main, the deployed manual publishes this report at its /reports/ page."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Require this commit's successful Scenario result
-        env:
-          TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          set -euo pipefail
-          python3 tools/assert_consumer.py --plan artifacts/smoke-plan/plan.json --reports artifacts/smoke-report --provenance artifacts/smoke-provenance --commit "$TESTED_COMMIT" > "$RUNNER_TEMP/proof.json"
-          cat "$RUNNER_TEMP/proof.json"
-          {
-            echo "Scenario-only smoke proof passed for \`$TESTED_COMMIT\`."
-            echo
-            echo '```json'
-            cat "$RUNNER_TEMP/proof.json"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  reports-site:
-    name: Reports section
-    # Builds the section a released manual publishes, from this run's own smoke
-    # artifact, so a report that cannot be published fails here and not at deploy.
-    # History is restored only when the manual job packages the manual for Pages.
-    needs: smoke-proof
-    if: ${{ !cancelled() && needs.smoke-proof.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: scenario-smoke-report
-          path: artifacts/smoke-report
-      - name: Place the thresholds the report cites under media
-        run: python3 tools/docs/reports_section.py place-thresholds artifacts/smoke-report
-      - uses: Living-Proof-Labs/verification-reports-action/site@d5d12b383e960ef3bbf4604600c17bbe93b7d4a1 # v6.1.4
-        with:
-          runs-dir: artifacts/smoke-report
-          output-dir: artifacts/reports-site/reports
-          restore-history: 'false'
-          site-url: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
   system-test:
-    name: system-test (not required)
+    name: system-test
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
     uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@f5ddac0d002bef86f94f83893fa8473b0c2eb775 # v5.0.0
@@ -327,13 +212,13 @@ jobs:
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version, package-candidate, manual, smoke, smoke-proof, reports-site]
+    needs: [verify, version, package-candidate, manual, system-test]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "package-candidate", "smoke", "smoke-proof", "reports-site"], "merge_group": ["version", "manual"]}'
+      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "package-candidate", "system-test"], "merge_group": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
@@ -361,12 +246,10 @@ jobs:
           PYTHON
   release:
     # Release-first (#91): verification gates the release; the manual is built after it.
-    needs: [verify, smoke-proof, reports-site]
+    needs: [verify]
     if: >-
       !cancelled() &&
       needs.verify.result == 'success' &&
-      needs.smoke-proof.result == 'success' &&
-      needs.reports-site.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:

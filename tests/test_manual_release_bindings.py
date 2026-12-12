@@ -4,8 +4,8 @@
 These run the real shell and Python steps from the workflows against stubbed inputs, or pin
 a setting the other tests only read through: main runs are never cancelled, the gate skips
 only what each event may skip, the Pages retry replays the release tag, the manual job may
-call the build's permissions, the reports are built for the source commit, and the plan and
-the Pages tar are bound to the exact commit, run, attempt and version.
+call the build's permissions, and the plan and the Pages tar are bound to the exact commit,
+run, attempt and version.
 """
 
 import hashlib
@@ -25,7 +25,7 @@ SHA = "a" * 40
 OTHER = "b" * 40
 EXPECTED_SKIPS = {
     "push": ["manual", "version"],
-    "workflow_dispatch": ["package-candidate", "reports-site", "smoke", "smoke-proof", "verify"],
+    "workflow_dispatch": ["package-candidate", "system-test", "verify"],
     "merge_group": ["manual", "version"],
 }
 
@@ -73,7 +73,7 @@ def bash(script, cwd, env):
 
 def test_main_runs_are_never_cancelled_only_pull_requests_are():
     # A newer push cancelled the release run of the commit before it, so a tag could be
-    # published without the smoke proof or the deploy (the #66 and #68 sequence).
+    # published without its verification or the deploy (the #66 and #68 sequence).
     top = VERIFY.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]
     assert re.findall(r"^  cancel-in-progress: (.+)$", top, flags=re.MULTILINE) == [
         "${{ github.event_name == 'pull_request' }}"
@@ -90,10 +90,13 @@ def test_the_pages_retry_replays_the_release_tag_it_is_given():
 
 
 def test_the_manual_job_grants_what_the_called_build_declares():
-    # A called workflow cannot be granted more than its caller; a Pages retry needs actions: read.
-    wanted = {"contents": "read", "actions": "read"}
-    assert mapping(job(VERIFY, "manual"), "permissions") == wanted
-    assert mapping(job(DOCS, "build"), "permissions") == wanted
+    # A called workflow cannot be granted more than its caller; the Pages artifact
+    # readback (verify-pages-artifact) needs actions: read.
+    granted = mapping(job(VERIFY, "manual"), "permissions")
+    assert granted == {"contents": "read", "actions": "read"}
+    for name in ("build", "verify-pages-artifact"):
+        declared = mapping(job(DOCS, name), "permissions")
+        assert declared.items() <= granted.items(), name
 
 
 def test_the_main_manual_is_built_only_for_a_release_published_at_this_commit():
@@ -106,14 +109,6 @@ def test_the_main_manual_is_built_only_for_a_release_published_at_this_commit():
     assert "needs.publish-release.result == 'success'" in when
     assert "needs.release.outputs.version != ''" in when
     assert "needs.release.outputs.commit == github.sha" in when
-
-
-def test_the_reports_are_built_for_the_source_commit_not_the_merge_ref():
-    # In a pull request github.sha is the merge ref, which is not the commit the report names.
-    # Site consumes the already-rendered report selected for the exact source commit.
-    selection = next(s for s in steps(job(DOCS, "build")) if "reports_section.py select-run" in s)
-    assert "PUBLISH_COMMIT: ${{ inputs.source-commit }}" in selection
-    assert "github.sha" not in selection
 
 
 def gate(results, event):
@@ -142,28 +137,17 @@ def test_the_gate_skips_are_exactly_the_documented_ones():
     ("event", "skipped", "passes"),
     [
         ("merge_group", ["version", "manual"], True),
-        ("merge_group", ["version", "manual", "smoke-proof"], False),
-        ("merge_group", ["smoke"], False),
+        ("merge_group", ["version", "manual", "system-test"], False),
+        ("merge_group", ["system-test"], False),
+        ("pull_request", ["system-test"], False),
         ("pull_request", ["manual"], False),
         ("pull_request", ["version"], False),
         ("push", ["version", "manual"], True),
         ("push", ["manual"], True),
-        ("push", ["smoke-proof"], False),
-        (
-            "workflow_dispatch",
-            ["verify", "package-candidate", "smoke", "smoke-proof", "reports-site"],
-            True,
-        ),
-        (
-            "workflow_dispatch",
-            ["verify", "package-candidate", "smoke", "smoke-proof", "reports-site", "manual"],
-            False,
-        ),
-        (
-            "workflow_dispatch",
-            ["verify", "package-candidate", "smoke", "smoke-proof", "reports-site", "version"],
-            False,
-        ),
+        ("push", ["system-test"], False),
+        ("workflow_dispatch", ["verify", "package-candidate", "system-test"], True),
+        ("workflow_dispatch", ["verify", "package-candidate", "system-test", "manual"], False),
+        ("workflow_dispatch", ["verify", "package-candidate", "system-test", "version"], False),
     ],
 )
 def test_the_gate_lets_each_event_skip_only_its_own_jobs(event, skipped, passes):
@@ -172,9 +156,7 @@ def test_the_gate_lets_each_event_skip_only_its_own_jobs(event, skipped, passes)
         "version",
         "package-candidate",
         "manual",
-        "smoke",
-        "smoke-proof",
-        "reports-site",
+        "system-test",
     ]
     results = {j: "skipped" if j in skipped else "success" for j in jobs}
     assert gate(results, event) is passes
@@ -230,26 +212,6 @@ def test_the_plan_binds_to_the_exact_checkout_run_and_attempt(tmp_path):
         ("no version is planned", {"MANUAL_VERSION": ""}),
     ):
         assert bash(script, tmp_path, plan_env(head, **changes)).returncode != 0, label
-
-
-def test_reset_plan_requires_an_explicit_current_main_retry_at_the_planned_tag(tmp_path):
-    script = run_script(job(DOCS, "build"), PLAN_STEP)
-    head = git_repo(tmp_path)
-    reset = {
-        "RESET_REPORT_HISTORY": "true",
-        "RESET_RELEASE_TAG": "v1.7.1",
-        "GITHUB_REPOSITORY": "Living-Proof-Labs/livingproof-evaluator-scenario",
-        "GITHUB_EVENT_NAME": "workflow_dispatch",
-        "GITHUB_REF": "refs/heads/main",
-    }
-    assert bash(script, tmp_path, plan_env(head, **reset)).returncode == 0
-    for key, wrong in (
-        ("RESET_RELEASE_TAG", "v1.7.0"),
-        ("GITHUB_REPOSITORY", "someone/fork"),
-        ("GITHUB_EVENT_NAME", "push"),
-        ("GITHUB_REF", "refs/heads/feature"),
-    ):
-        assert bash(script, tmp_path, plan_env(head, **{**reset, key: wrong})).returncode != 0
 
 
 PACKAGE_STEP = "Package Pages from the verified source"
