@@ -99,28 +99,24 @@ def test_docs_is_only_called_by_verify_never_on_its_own_push_or_run():
     ]
 
 
-def test_manual_is_built_for_the_planned_version_after_the_smoke():
+def test_manual_is_built_for_the_planned_version():
     version = job(VERIFY, "version")
     assert mapping(version, "permissions") == {"contents": "read"}
     manual = job(VERIFY, "manual")
     assert scalar(manual, "uses") == "./.github/workflows/docs.yml"
-    assert needs(manual) == {"version", "smoke-proof"}
+    assert needs(manual) == {"version"}
     assert mapping(manual, "with") == {
         "source-commit": "${{ needs.version.outputs.commit }}",
         "version": "${{ needs.version.outputs.semver-version }}",
         "plan-run": "${{ needs.version.outputs.run-id }}",
         "plan-attempt": "${{ needs.version.outputs.run-attempt }}",
-        "reset-report-history": (
-            "${{ github.event_name == 'workflow_dispatch' && inputs.reset_report_history }}"
-        ),
-        "reset-release-tag": "${{ inputs.release_tag || '' }}",
     }
 
 
 def test_release_follows_verification_and_the_manual_follows_the_release():
     # Release-first (#91): the manual is built after the release, from its outputs.
     release = job(VERIFY, "release")
-    assert needs(release) == {"verify", "smoke-proof", "reports-site"}
+    assert needs(release) == {"verify"}
     assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in condition(release)
     assert "github.ref_protected" in condition(release)
     assert mapping(release, "with") == {"draft-release": "true"}
@@ -132,21 +128,6 @@ def test_release_follows_verification_and_the_manual_follows_the_release():
         "plan-run": "${{ github.run_id }}",
         "plan-attempt": "${{ github.run_attempt }}",
     }
-
-
-def test_release_waits_for_the_smoke_proof_through_the_manual():
-    """A failed or cancelled smoke proof on main skips the release, and so the manual."""
-    assert "smoke-proof" in needs(job(VERIFY, "release"))
-    assert needs(job(VERIFY, "manual-release")) == {"release", "publish-release"}
-    manual = job(VERIFY, "manual")
-    assert "smoke-proof" in needs(manual)
-    when = condition(manual)
-    assert "needs.smoke-proof.result == 'success'" in when
-    # Only a pull request or a Pages retry may build the manual without the smoke.
-    skipped = re.search(r"needs\.smoke-proof\.result == 'skipped' && \(([^)]*)\)", when)
-    assert skipped, when
-    events = set(re.findall(r"github\.event_name == '(\w+)'", skipped.group(1)))
-    assert events == {"workflow_dispatch", "pull_request"}
 
 
 def test_deploy_is_after_the_published_release_of_the_manual_version():
@@ -199,11 +180,7 @@ def test_docs_build_installs_and_records_the_planned_version():
         "version",
         "plan-run",
         "plan-attempt",
-        "reset-report-history",
-        "reset-release-tag",
     ]
-    assert "reset-report-history:\n        type: boolean\n        default: false" in inputs
-    assert "reset-release-tag:\n        type: string\n        default: ''" in inputs
     build_job = job(DOCS, "build")
     assert mapping(build_job, "env") == {
         "SOURCE_SHA": "${{ inputs.source-commit }}",

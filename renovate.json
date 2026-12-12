@@ -16,20 +16,6 @@
   ],
   "packageRules": [
     {
-      "description": "Move Reports Action, the consumer lock and documented smoke pins together in a reviewed migration.",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchPackageNames": [
-        "Living-Proof-Labs/verification-reports-action"
-      ],
-      "matchFileNames": [
-        ".github/workflows/docs.yml",
-        ".github/workflows/verify.yml"
-      ],
-      "allowedVersions": "/^v6\\.1\\.4$/"
-    },
-    {
       "description": "Update the dev-only Evaluator wheel within the v1 schema contract until Scenario migrates.",
       "matchManagers": [
         "pep621"

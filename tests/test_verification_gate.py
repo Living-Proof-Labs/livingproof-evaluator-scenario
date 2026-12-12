@@ -15,13 +15,10 @@ GATE_NEEDS = [
     "version",
     "package-candidate",
     "manual",
-    "smoke",
-    "smoke-proof",
-    "reports-site",
+    "system-test",
 ]
 # Jobs that deliberately sit outside the gate: they run only after a merge to main.
 OUTSIDE_GATE = [
-    "system-test",
     "release",
     "package-release",
     "publish-release",
@@ -120,10 +117,8 @@ def test_forecast_skip_does_not_propagate_past_candidate_packaging():
 
     for name, required in {
         "verify": ("package-candidate",),
-        "smoke": ("verify",),
-        "smoke-proof": ("smoke",),
-        "reports-site": ("smoke-proof",),
-        "release": ("verify", "smoke-proof", "reports-site"),
+        "system-test": ("package-candidate",),
+        "release": ("verify",),
         "package-release": ("release",),
         "publish-release": ("release", "package-release"),
         "queue-pypi": ("release", "package-release", "publish-release"),
@@ -139,12 +134,12 @@ def test_forecast_skip_does_not_propagate_past_candidate_packaging():
     assert "github.ref_protected" in job_condition("release")
 
 
-def test_system_test_is_non_required_and_uses_pinned_shared_workflow():
+def test_system_test_is_gated_and_uses_pinned_shared_workflow():
     text = _text()
     match = re.search(r"^  system-test:\n((?:[^\n]*\n)*?)(?=^  \S|\Z)", text, re.MULTILINE)
     assert match, "verify.yml must define system-test"
     system = match[1]
-    assert "name: system-test (not required)" in system
+    assert "name: system-test\n" in system
     assert "needs: [package-candidate]" in system
     assert "candidate-artifact: ${{ needs.package-candidate.outputs.artifact-name }}" in system
     assert "image-ref:" not in system
@@ -158,5 +153,4 @@ def test_system_test_is_non_required_and_uses_pinned_shared_workflow():
     )
     gate = _gate_block(text)
     needs = re.search(r"needs: \[([^\]]+)\]", gate).group(1)
-    assert "system-test" not in [n.strip() for n in needs.split(",")]
-    assert "system-test" not in GATE_NEEDS
+    assert "system-test" in [n.strip() for n in needs.split(",")]

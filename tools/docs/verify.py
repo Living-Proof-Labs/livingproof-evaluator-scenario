@@ -55,12 +55,6 @@ for path, page in pages.items():
         if url.fragment and target in pages:
             assert unquote(url.fragment) in pages[target].ids, f"{path.name}: missing {link}"
 
-mkdocs = Path("mkdocs.yml").read_text()
-site_url = re.search(r"^site_url:\s+(\S+)", mkdocs, flags=re.MULTILINE).group(1).rstrip("/")
-reports_url = f"{site_url}/reports/"
-for path, page in pages.items():
-    assert reports_url in page.links, f"{path.name}: missing reports link {reports_url}"
-
 assert (root / "build.json").is_file(), "Missing source identity"
 
 COMMIT_SHA = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")

@@ -44,17 +44,9 @@ thresholds reference to those historical files would make them different
 documents from the run that stored them.
 
 [Verify workflow and results](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/actions/workflows/verify.yml)
-publishes JUnit evidence for amd64 and arm64, and runs a Scenario-only
-Verification Reports Action smoke against the pinned Unitree G1 walk-hallway
-trial. Consult the exact run and revision; this manual does not assert that an
+publishes JUnit evidence for amd64 and arm64, and runs the shared livingproof
+system test against the exact candidate wheel. Consult the exact run and revision; this manual does not assert that an
 unobserved run passed. No software line coverage is measured or claimed here.
-
-When Verify releases a commit on `main`, it publishes that smoke report
-in this manual at
-<https://docs.livingprooflabs.com/livingproof-evaluator-scenario/reports/>,
-from the `scenario-smoke-report` artifact of the Verify run for the exact
-commit being deployed. The CI artifact is temporary and needs a GitHub
-sign-in; the manual page is the public copy.
 
 `task docs:build` generates command help, public function signatures/docstrings,
 Task summaries and source identity, then builds the manual with the pinned shared
@@ -63,17 +55,16 @@ These checks do not establish external link availability or live site usability.
 
 ## Publication
 
-The manual is release-first. On `main`, verification (tests, the Scenario smoke
-proof and the reports section) gates the `release` job, which tags `main` first. A
+The manual is release-first. On `main`, verification (the tests) gates the `release` job, which tags `main` first. A
 main push runs no version forecast before it; only pull requests and the
 workflow_dispatch retry plan a version. Only
 when that push published `v<version>` at the exact commit does `manual-release`
 (which calls `.github/workflows/docs.yml`) build the manual from the release's
 version and commit, with the package installed at that version. The build refuses a
 package whose version differs, records `version` and `release_tag` in `build.json`,
-and shows "Docs: v<version>" on the Version and source page. A failed smoke proof
+and shows "Docs: v<version>" on the Version and source page. Failed verification
 blocks the release, and so the manual. The `deploy` job then deploys that sealed
-tar, which includes the smoke report under `/reports/`. Inside the `github-pages` deployment lock it checks
+tar. Inside the `github-pages` deployment lock it checks
 that the release tag is a published stable release at the exact commit and that
 the commit is still current main, and refuses otherwise. Pull requests build and
 retain the manual for 14 days with read-only permissions and never deploy. A
