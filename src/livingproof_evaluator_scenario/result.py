@@ -85,12 +85,19 @@ def trial_id(configuration: str, index: int) -> str:
 
 
 def grade_trial(steps: list[dict]) -> str:
-    """Trial outcome from its step verdicts. Every step must pass."""
-    if any(step["verdict"] == "INCONCLUSIVE" for step in steps):
-        return "INCONCLUSIVE"
-    if any(step["verdict"] != "PASS" for step in steps):
+    """Trial outcome from its step verdicts: FAIL, then INCONCLUSIVE, then PASS.
+
+    A failure that was observed is a fail, even beside a step that could not be graded; a step
+    whose failure cannot be trusted is itself INCONCLUSIVE. Only when every step passes is the
+    trial PASS. Any other verdict (NOT_EVALUATED, or no steps) is INCONCLUSIVE. This is the order
+    livingproof-verifier's run verdict uses.
+    """
+    verdicts = [step["verdict"] for step in steps]
+    if "FAIL" in verdicts:
         return "FAIL"
-    return "PASS"
+    if verdicts and all(verdict == "PASS" for verdict in verdicts):
+        return "PASS"
+    return "INCONCLUSIVE"
 
 
 def canonical_json(value) -> bytes:
