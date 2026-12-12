@@ -86,6 +86,36 @@ an exception and exit nonzero. Use `--help` to inspect the actual required
 inputs. The input is a `livingproof-hallway-evidence/2.0.0` manifest, not an
 MCAP file or a Gherkin feature. A neutral input format is not defined yet.
 
+## Grading a trial the verifier recorded
+
+The same command grades the evidence manifest `livingproof-verifier` records for the one trial a
+run drives. That manifest names the trial (`trial.name`, `path`, `sha256`, `outcome`) and gains `scenario`,
+`parameters` and the world's id, version and sha256. The trial file it names, beside the manifest, is
+`{"end", "observations"}` (or just the list of observations for an open-loop trial). Each observation
+is `{step, time_s, values}`, and `values` carry `base_pose.position` and `contacts`.
+
+```sh
+uv run --locked python -m livingproof_evaluator_scenario \
+  tests/fixtures/verifier-run/into-wall/manifest.json --out artifacts/verifier-results \
+  --started-at 2026-12-12T07:00:00Z
+```
+
+- The limits are the recorded `parameters` (`time_limit`, `lateral_limit`, `exit_segment`, `fall_height`).
+  Nothing is derived again. A limit the record does not give leaves its step `NOT_EVALUATED` with reason
+  `missing_threshold`. A `--thresholds` file replaces them, as for any other manifest.
+- The result is one document, named for the trial (`<trial.name>.json`), with `thresholds.json` beside it.
+  Its `observation` input is the trial file, and the file's sha256 must be the one the manifest records.
+- A wall contact is a contact whose geometry has the `wall` role in the scenario's world, with a depth of
+  zero or more. A run of consecutive observations touching one wall is one contact. Floor contacts are
+  not wall contacts. The world comes from the roots, as below. The straight-route scenario has none, and
+  its own world is recognised by the sha256 the verifier recorded for it.
+- A recording that ends before the time limit without crossing the exit is `INCONCLUSIVE` for the exit step.
+- A recorded `fits_width` of false is read before anything else. The robot does not fit the scenario, so
+  its limits mean nothing (the lateral limit is negative). Every step is `INCONCLUSIVE`, and the result's
+  `descriptor.findings` holds one finding with tier `verdict` that says why. It is not reported as a
+  failed step, and the contract gains no outcome.
+- A trial recorded as `ERROR`, or with no observations, is `INCONCLUSIVE` throughout.
+
 ## Grading a run's media
 
 `python -m livingproof_evaluator_scenario.media MANIFEST MEDIA OUT --specs-root SPECS --worlds-root WORLDS --identity ID` reads
@@ -116,6 +146,7 @@ One function, `livingproof_evaluator_scenario.catalog.catalog_inputs`, reads the
 lookup capability-verifier's `grading_inputs` makes, so the results match what capability-verifier's
 own wrappers write for the same inputs.
 
+- A manifest the verifier recorded names its scenario in `scenario` and its world's sha256 in `world.sha256`.
 - walk-hallway, and evidence that names no scenario, has no world. The roots are ignored, the vendored
   hallway parameters apply, and the results are byte-identical to a run without roots.
 - Any other scenario needs both roots. A missing root, a root that is not a directory, a missing file,

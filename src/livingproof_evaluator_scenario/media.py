@@ -282,7 +282,12 @@ def write_media_run(
 
 
 def _document(
-    ident: str, steps: list[dict], inputs: list[dict], started: str, completed: str
+    ident: str,
+    steps: list[dict],
+    inputs: list[dict],
+    started: str,
+    completed: str,
+    findings: list[dict] | None = None,
 ) -> dict:
     result._timestamp(started, "started_at")
     result._timestamp(completed, "completed_at")
@@ -309,7 +314,7 @@ def _document(
             "purpose": result.PURPOSE,
             "version": version,
             "tier": result.TIER,
-            "findings": [],
+            "findings": list(findings or []),
         },
     }
 

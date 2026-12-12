@@ -1,0 +1,66 @@
+# Records two real livingproof-sim-mujoco v6.1.0 trials on world hallway-open 0.1.0 and writes each as
+# livingproof-verifier does: {"end", "observations": [{step, time_s, values}]}, compact JSON.
+# Run in a livingproof-sim-mujoco checkout:  python generate.py.txt WORLD.json OUT_DIR
+# The body is a sphere on three slide joints (x, y, z) with velocity motors on x and y. It is
+# test equipment, not a walking robot: it crosses the 5.5 m route in two seconds.
+import hashlib, json, sys, tempfile
+from pathlib import Path
+from livingproof_sim_mujoco.simulator import MujocoSimulator
+
+ROBOT = """<mujoco model="slider">
+  <worldbody>
+    <body name="base" pos="-2.5 0 0.1">
+      <joint name="x" type="slide" axis="1 0 0"/>
+      <joint name="y" type="slide" axis="0 1 0"/>
+      <joint name="z" type="slide" axis="0 0 1"/>
+      <geom name="body" type="sphere" size="0.1" mass="5" friction="0.1 0.005 0.0001"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <velocity name="drive-x" joint="x" kv="200" ctrlrange="-3 3"/>
+    <velocity name="drive-y" joint="y" kv="200" ctrlrange="-3 3"/>
+  </actuator>
+</mujoco>
+"""
+world_path, out = Path(sys.argv[1]), Path(sys.argv[2])
+raw = world_path.read_bytes()
+world = {"spec": json.loads(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+robot = Path(tempfile.mkdtemp()) / "slider.xml"
+robot.write_text(ROBOT)
+model = {
+    "format": "mjcf",
+    "path": str(robot),
+    "sha256": hashlib.sha256(robot.read_bytes()).hexdigest(),
+    "base_body": "base",
+    "actuators": ["drive-x", "drive-y"],
+    "sensors": [],
+    "control_dt_s": 0.02,
+}
+
+
+class Drive:
+    def __init__(self, targets):
+        self.targets = targets
+
+    def model(self):
+        raise AssertionError("setup's robot_model wins")
+
+    def control(self, sensors, command):
+        return dict(self.targets)
+
+
+def record(name, targets, steps):
+    sim = MujocoSimulator()
+    sim.setup({"world": world, "robot_model": model})
+    observations = sim.run_with_robot({"name": name, "steps": steps, "command": {}}, Drive(targets))
+    sim.stop()
+    records = [{"step": o.step, "time_s": o.time_s, "values": o.values} for o in observations]
+    path = out / name / "trial.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    document = {"end": "time_limit", "observations": records}
+    path.write_text(json.dumps(document, separators=(",", ":"), allow_nan=False) + "\n")
+    print(name, len(records), path.stat().st_size)
+
+
+record("centre", {"drive-x": 2.75, "drive-y": 0.0}, 115)
+record("into-wall", {"drive-x": 2.75, "drive-y": 1.0}, 130)

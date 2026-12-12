@@ -180,10 +180,10 @@ def _sha256(path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _unusable(name: str, signal: _Signal | None, binding: dict):
+def _unusable(name: str, signal: _Signal | None, unbound: list):
     """The step result when the observable is unbound or its recording is unusable, else None."""
     if signal is None:
-        reason = next((u.get("reason") for u in binding["unbound"] if u.get("id") == name), None)
+        reason = next((u.get("reason") for u in unbound if u.get("id") == name), None)
         why = f" ({reason})" if reason else ""
         return (
             NOT_EVALUATED,
@@ -201,10 +201,21 @@ def _samples(signal: _Signal) -> list[list[float]]:
     return [[row["t"], row["x"], row["y"]] for row in signal.rows]
 
 
-def _exit(samples, limits, route, exit_place):
+def _exit(samples, limits, route, exit_place, recorded_until=None):
+    """The exit step. ``recorded_until`` is how long a recording runs, when that is not implied.
+
+    A recording that stops before the time limit without crossing has not shown the base failing
+    to cross within the limit, so that is inconclusive rather than a fail.
+    """
     crossing = checks.first_crossing(samples, route, exit_place)
     limit = limits["time_limit"]
     if crossing is None:
+        if recorded_until is not None and recorded_until < limit - 1e-6:
+            return (
+                INCONCLUSIVE,
+                f"the recording ends at {recorded_until:.2f} s, before the {limit:.2f} s limit, "
+                "without crossing the exit",
+            )
         return FAIL, f"the base did not cross the exit within {limit:.2f} s"
     if crossing[0] > limit:
         return FAIL, f"exit at {crossing[0]:.2f} s > {limit:.2f} s"
@@ -287,6 +298,37 @@ def run_trial(
     limits = _limits(document, thresholds, missing)
     route, exit_place = checks._route_from_world(world, document)
     signals = read_signals(mcap_path, binding)
+    steps = grade_signals(
+        signals,
+        binding["unbound"],
+        limits,
+        (route, exit_place),
+        document,
+        world,
+        steps=steps,
+        missing=missing,
+    )
+    return {"trial_id": binding["trial_id"], "steps": steps}
+
+
+def grade_signals(
+    signals,
+    unbound,
+    limits,
+    route_and_exit,
+    document,
+    world,
+    *,
+    steps=None,
+    missing=None,
+    recorded_until=None,
+) -> list[dict]:
+    """One verdict per step from the observables read for a trial, however they were read.
+
+    ``signals`` maps an observable to its :class:`_Signal`; a missing one is unbound, with the
+    reason ``unbound`` gives. ``limits`` are resolved, and ``missing`` names the ones that could not be.
+    """
+    route, exit_place = route_and_exit
     by_name = {check["evaluator"]: check for check in document["checks"]}
     rules = {name: check["fail_when"] for name, check in by_name.items()}
     needs = {check["evaluator"]: check.get("limit") for check in document["checks"]}
@@ -317,13 +359,15 @@ def run_trial(
             continue
         name = RULE_OBSERVABLE[rule]
         signal = signals.get(name)
-        blocked = _unusable(name, signal, binding)
+        blocked = _unusable(name, signal, unbound)
         if blocked is not None:
             verdict, summary, reason = blocked
         else:
             reason = None
             if rule == "absent-or-greater-than-limit":
-                verdict, summary = _exit(_samples(signal), limits, route, exit_place)
+                verdict, summary = _exit(
+                    _samples(signal), limits, route, exit_place, recorded_until
+                )
             elif rule == "greater-than-limit":
                 verdict, summary = _lateral(_samples(signal), limits, route)
             elif rule == "not-empty":
@@ -338,7 +382,7 @@ def run_trial(
         if reason:
             item["reason"] = reason
         results.append(item)
-    return {"trial_id": binding["trial_id"], "steps": results}
+    return results
 
 
 def main(argv: list[str] | None = None) -> int:

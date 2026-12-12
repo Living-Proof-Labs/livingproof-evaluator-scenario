@@ -21,6 +21,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from livingproof_evaluator_scenario import verifier_run
 from livingproof_evaluator_scenario.catalog import catalog_inputs
 from livingproof_evaluator_scenario.compat import evidence_manifest_help
 from livingproof_evaluator_scenario.errors import EvaluationError
@@ -83,6 +84,24 @@ def main(argv: list[str] | None = None) -> int:
     try:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
         world, parameters = catalog_inputs(manifest, args.specs_root, args.worlds_root)
+        if verifier_run.is_recorded_run(manifest):
+            # A trial livingproof-verifier recorded: graded with the limits it recorded, unless a
+            # thresholds file is given.
+            thresholds = None
+            if args.thresholds is not None:
+                thresholds = json.loads(args.thresholds.read_text(encoding="utf-8"))
+            written = verifier_run.write_run(
+                args.manifest,
+                args.out,
+                started_at=started,
+                completed_at=completed,
+                world=world,
+                parameters=parameters,
+                thresholds=thresholds,
+            )
+            for path in written:
+                print(path)
+            return 0
         if args.thresholds is not None:
             thresholds = json.loads(args.thresholds.read_text(encoding="utf-8"))
         else:
