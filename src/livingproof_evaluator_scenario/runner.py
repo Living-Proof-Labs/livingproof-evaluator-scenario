@@ -213,6 +213,16 @@ def covers_limit(recorded_until: float, interval: float, limit: float) -> bool:
     return recorded_until >= limit - tolerance or recorded_until + interval > limit + tolerance
 
 
+def limit_text(value: float) -> str:
+    """A limit as a summary prints it: two decimals when that is the exact value, else all its digits.
+
+    ``27.0`` prints ``27.00`` and ``0.49`` prints ``0.49``, but ``2.605`` prints ``2.605``, never ``2.60``: the
+    printed limit is the one graded.
+    """
+    short = f"{value:.2f}"
+    return short if float(short) == value else repr(float(value))
+
+
 def _exit(samples, limits, route, exit_place, recorded_until=None, interval=0.0):
     """The exit step. ``recorded_until`` is how long a recording runs, when that is not implied.
 
@@ -226,13 +236,14 @@ def _exit(samples, limits, route, exit_place, recorded_until=None, interval=0.0)
         if recorded_until is not None and not covers_limit(recorded_until, interval, limit):
             return (
                 INCONCLUSIVE,
-                f"the recording ends at {recorded_until:.2f} s, before the {limit:.2f} s limit, "
+                f"the recording ends at {recorded_until:.2f} s, before the {limit_text(limit)} s limit, "
                 "without crossing the exit",
             )
-        return FAIL, f"the base did not cross the exit within {limit:.2f} s"
+        return FAIL, f"the base did not cross the exit within {limit_text(limit)} s"
     if crossing[0] > limit:
-        return FAIL, f"exit at {crossing[0]:.2f} s > {limit:.2f} s"
-    return PASS, f"exit at {crossing[0]:.2f} s <= {limit:.2f} s ({limit - crossing[0]:.2f} s spare)"
+        return FAIL, f"exit at {crossing[0]:.2f} s > {limit_text(limit)} s"
+    spare = limit - crossing[0]
+    return PASS, f"exit at {crossing[0]:.2f} s <= {limit_text(limit)} s ({spare:.2f} s spare)"
 
 
 def _lateral(samples, limits, route):
@@ -240,9 +251,9 @@ def _lateral(samples, limits, route):
     distances = [(checks.trace_distance(route, [s[1], s[2], 0.0]), s[0]) for s in samples]
     over = next(((d, t) for d, t in distances if d > limit), None)
     if over is not None:
-        return FAIL, f"lateral {over[0]:.2f} m > {limit:.2f} m at {over[1]:.2f} s"
+        return FAIL, f"lateral {over[0]:.2f} m > {limit_text(limit)} m at {over[1]:.2f} s"
     far, when = max(distances)
-    return PASS, f"lateral {far:.2f} m <= {limit:.2f} m, largest at {when:.2f} s"
+    return PASS, f"lateral {far:.2f} m <= {limit_text(limit)} m, largest at {when:.2f} s"
 
 
 def _wall(signal: _Signal):
@@ -270,8 +281,10 @@ def _fall(signal: _Signal, limits):
     limit = limits["fall_height"]
     low = min(signal.rows, key=lambda row: row["z"])
     if low["z"] < limit:
-        return FAIL, f"base height {low['z']:.2f} m < {limit:.2f} m at {low['t']:.2f} s"
-    return PASS, f"base height {low['z']:.2f} m >= {limit:.2f} m, lowest at {low['t']:.2f} s"
+        return FAIL, f"base height {low['z']:.2f} m < {limit_text(limit)} m at {low['t']:.2f} s"
+    return PASS, (
+        f"base height {low['z']:.2f} m >= {limit_text(limit)} m, lowest at {low['t']:.2f} s"
+    )
 
 
 MISSING_THRESHOLD = "missing_threshold"

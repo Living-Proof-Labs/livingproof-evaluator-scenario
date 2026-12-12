@@ -123,9 +123,14 @@ uv run --locked python -m livingproof_evaluator_scenario \
   its limits mean nothing (the lateral limit is negative). Every step is `INCONCLUSIVE`, and the result's
   `descriptor.findings` holds one finding with tier `verdict` that says why. It is not reported as a
   failed step, and the contract gains no outcome.
-- A trial recorded as `ERROR`, or with no observations, is `INCONCLUSIVE` throughout, with no finding.
-- An observation with no numeric `time_s` or no finite `base_pose.position` leaves the exit, lateral and fall
-  steps `INCONCLUSIVE`; unreadable `contacts` leave the wall step `INCONCLUSIVE`.
+- A trial recorded as `ERROR`, or with no observations, is `INCONCLUSIVE` throughout. That adds no finding
+  of its own; a finding is still added when the robot does not fit or the world is unknown, because those
+  are read first.
+- An observation with no numeric `time_s` leaves every step `INCONCLUSIVE`, the wall step included, because
+  contacts are timed too. One with no finite `base_pose.position` leaves the exit, lateral and fall steps
+  `INCONCLUSIVE`, and unreadable `contacts` leave the wall step `INCONCLUSIVE`.
+- A summary prints a limit with two decimals only when that is its exact value; otherwise it prints every
+  digit (`2.605 s`, not `2.60 s`).
 - These two findings (the robot does not fit, the world is unknown) are the only ones this evaluator
   writes. Every other result has empty `descriptor.findings`.
 
