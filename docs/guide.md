@@ -83,8 +83,8 @@ Successful writing exits zero even when a step verdict is `FAIL` or
 `INCONCLUSIVE`. Argument errors exit 2. An unknown evidence or observation
 format prints `ERROR` and exits 1. Malformed JSON or a missing file can raise
 an exception and exit nonzero. Use `--help` to inspect the actual required
-inputs. The input is a `livingproof-hallway-evidence/2.0.0` manifest, not an
-MCAP file or a Gherkin feature. A neutral input format is not defined yet.
+inputs. The input is a `livingproof-hallway-evidence/2.0.0` manifest, or a manifest
+livingproof-verifier recorded (below), not an MCAP file or a Gherkin feature.
 
 ## Grading a trial the verifier recorded
 
@@ -101,20 +101,33 @@ uv run --locked python -m livingproof_evaluator_scenario \
 ```
 
 - The limits are the recorded `parameters` (`time_limit`, `lateral_limit`, `exit_segment`, `fall_height`).
-  Nothing is derived again. A limit the record does not give leaves its step `NOT_EVALUATED` with reason
-  `missing_threshold`. A `--thresholds` file replaces them, as for any other manifest.
+  Nothing is derived again. A missing `time_limit`, `lateral_limit` or `fall_height` (or one that is not a
+  number) leaves the step that needs it `NOT_EVALUATED` with reason `missing_threshold`. A missing
+  `exit_segment` on the straight-route scenario is different: the route and its exit cannot be built, so the
+  run is refused with `ERROR` (exit 1) and nothing is written. A `--thresholds` file replaces the recorded
+  limits, as for any other manifest.
 - The result is one document, named for the trial (`<trial.name>.json`), with `thresholds.json` beside it.
   Its `observation` input is the trial file, and the file's sha256 must be the one the manifest records.
 - A wall contact is a contact whose geometry has the `wall` role in the scenario's world, with a depth of
   zero or more. A run of consecutive observations touching one wall is one contact. Floor contacts are
-  not wall contacts. The world comes from the roots, as below. The straight-route scenario has none, and
-  its own world is recognised by the sha256 the verifier recorded for it.
+  not wall contacts. The world comes from the roots, as below.
+- The straight-route scenario has no world file. Its world is recognised by the sha256 the verifier recorded
+  for it. When that sha256 is missing, or is another world's, the route, the exit and the walls cannot be
+  trusted: every step is `INCONCLUSIVE`, and `descriptor.findings` holds one finding with tier `verdict`
+  that says so.
 - A recording that ends before the time limit without crossing the exit is `INCONCLUSIVE` for the exit step.
+  The recording covers the limit when it reaches it, or when its next observation (one sample interval, the
+  time between its last two observations, later) would come after it. A limit that falls between two
+  observations therefore grades `FAIL`, not `INCONCLUSIVE`.
 - A recorded `fits_width` of false is read before anything else. The robot does not fit the scenario, so
   its limits mean nothing (the lateral limit is negative). Every step is `INCONCLUSIVE`, and the result's
   `descriptor.findings` holds one finding with tier `verdict` that says why. It is not reported as a
   failed step, and the contract gains no outcome.
-- A trial recorded as `ERROR`, or with no observations, is `INCONCLUSIVE` throughout.
+- A trial recorded as `ERROR`, or with no observations, is `INCONCLUSIVE` throughout, with no finding.
+- An observation with no numeric `time_s` or no finite `base_pose.position` leaves the exit, lateral and fall
+  steps `INCONCLUSIVE`; unreadable `contacts` leave the wall step `INCONCLUSIVE`.
+- These two findings (the robot does not fit, the world is unknown) are the only ones this evaluator
+  writes. Every other result has empty `descriptor.findings`.
 
 ## Grading a run's media
 

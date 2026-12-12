@@ -201,16 +201,29 @@ def _samples(signal: _Signal) -> list[list[float]]:
     return [[row["t"], row["x"], row["y"]] for row in signal.rows]
 
 
-def _exit(samples, limits, route, exit_place, recorded_until=None):
+def covers_limit(recorded_until: float, interval: float, limit: float) -> bool:
+    """Whether a recording that ends at ``recorded_until`` shows the whole time up to ``limit``.
+
+    It does when it reaches the limit, or when its next observation, one ``interval`` later, would
+    come after the limit: a crossing it has not seen would then be recorded after the limit too.
+    A limit that falls between two observations is covered by the sample interval, not by a fixed
+    tolerance. Only float rounding is tolerated, relative to the limit.
+    """
+    tolerance = 1e-9 * max(1.0, abs(limit))
+    return recorded_until >= limit - tolerance or recorded_until + interval > limit + tolerance
+
+
+def _exit(samples, limits, route, exit_place, recorded_until=None, interval=0.0):
     """The exit step. ``recorded_until`` is how long a recording runs, when that is not implied.
 
     A recording that stops before the time limit without crossing has not shown the base failing
-    to cross within the limit, so that is inconclusive rather than a fail.
+    to cross within the limit, so that is inconclusive rather than a fail. ``interval`` is the
+    recording's time between observations; see :func:`covers_limit`.
     """
     crossing = checks.first_crossing(samples, route, exit_place)
     limit = limits["time_limit"]
     if crossing is None:
-        if recorded_until is not None and recorded_until < limit - 1e-6:
+        if recorded_until is not None and not covers_limit(recorded_until, interval, limit):
             return (
                 INCONCLUSIVE,
                 f"the recording ends at {recorded_until:.2f} s, before the {limit:.2f} s limit, "
@@ -322,6 +335,7 @@ def grade_signals(
     steps=None,
     missing=None,
     recorded_until=None,
+    interval=0.0,
 ) -> list[dict]:
     """One verdict per step from the observables read for a trial, however they were read.
 
@@ -366,7 +380,7 @@ def grade_signals(
             reason = None
             if rule == "absent-or-greater-than-limit":
                 verdict, summary = _exit(
-                    _samples(signal), limits, route, exit_place, recorded_until
+                    _samples(signal), limits, route, exit_place, recorded_until, interval
                 )
             elif rule == "greater-than-limit":
                 verdict, summary = _lateral(_samples(signal), limits, route)

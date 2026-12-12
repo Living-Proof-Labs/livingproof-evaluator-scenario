@@ -239,14 +239,73 @@ def test_unreadable_contacts_leave_the_wall_step_inconclusive(tmp_path):
     assert _steps(document)[EXIT]["verdict"] == "PASS"
 
 
-def test_a_world_nothing_names_leaves_only_the_wall_step_inconclusive(tmp_path):
+def _drop_world_sha256(manifest):
+    del manifest["world"]["sha256"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [lambda m: m["world"].update(sha256=UNKNOWN_WORLD), _drop_world_sha256],
+    ids=["another-sha256", "no-sha256"],
+)
+def test_an_untrusted_frozen_world_leaves_every_step_inconclusive_with_one_finding(
+    tmp_path, change
+):
     manifest = _copy(tmp_path, "into-wall")
-    _rewrite(manifest, lambda m: m["world"].update(sha256=UNKNOWN_WORLD))
+    _rewrite(manifest, change)
+    document, _ = _grade(manifest, tmp_path)
+    assert _verdicts(document) == {
+        EXIT: "INCONCLUSIVE",
+        LATERAL: "INCONCLUSIVE",
+        WALL: "INCONCLUSIVE",
+        FALL: "INCONCLUSIVE",
+    }
+    assert all("not the scenario's world" in s["summary"] for s in document["scenario"]["steps"])
+    (finding,) = document["descriptor"]["findings"]
+    assert finding["tier"] == "verdict"
+    assert finding["trial"] == "into-wall"
+    assert "cannot be trusted" in finding["text"]
+    assert list(result_validator().iter_errors(document)) == []
+
+
+# into-wall ends at 2.60 s, one 0.02 s control period after the observation before it, and never
+# crosses the exit. A limit its next observation (2.62 s) would come after is covered: FAIL. A limit
+# at or past that next observation is not shown by the recording: INCONCLUSIVE.
+@pytest.mark.parametrize(
+    ("time_limit", "verdict"),
+    [
+        (2.59, "FAIL"),
+        (2.60, "FAIL"),
+        (2.605, "FAIL"),
+        (2.61, "FAIL"),
+        (2.619, "FAIL"),
+        (2.62, "INCONCLUSIVE"),
+        (2.63, "INCONCLUSIVE"),
+        (27.0, "INCONCLUSIVE"),
+    ],
+)
+def test_a_limit_between_observations_is_covered_by_the_sample_interval(
+    tmp_path, time_limit, verdict
+):
+    manifest = _copy(tmp_path, "into-wall")
+    _rewrite(manifest, lambda m: m["parameters"].update(time_limit=time_limit))
+    document, _ = _grade(manifest, tmp_path)
+    assert _steps(document)[EXIT]["verdict"] == verdict
+
+
+def test_an_observation_whose_time_is_not_a_number_leaves_the_base_steps_inconclusive(tmp_path):
+    def spoil(trial):
+        trial["observations"][5]["time_s"] = "0.1"
+        return trial
+
+    manifest = _copy(tmp_path, "centre")
+    _rewrite(manifest, lambda m: None, trial=spoil)
     document, _ = _grade(manifest, tmp_path)
     steps = _steps(document)
-    assert steps[WALL]["verdict"] == "INCONCLUSIVE"
-    assert "walls are not named" in steps[WALL]["summary"]
-    assert steps[LATERAL]["verdict"] == "FAIL"
+    for step in (EXIT, LATERAL, FALL):
+        assert steps[step]["verdict"] == "INCONCLUSIVE"
+        assert "no finite time_s" in steps[step]["summary"]
+    assert list(result_validator().iter_errors(document)) == []
 
 
 def _observation(time, contacts):

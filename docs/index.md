@@ -9,8 +9,8 @@ Checks come from the scenario parameter file. The caller passes the resolved
 limits. Each result cites those limits with a role, URI, and sha256, and the
 cited file is written beside the results. It writes one
 `livingproof-evaluator-result/1.1.0` document per trial.
-It does not grade a run or edit a bundle. Descriptor findings are empty, except when a trial the
-verifier recorded says the robot does not fit the scenario.
+It does not grade a run or edit a bundle. Descriptor findings are empty, except for a trial the
+verifier recorded when the robot does not fit the scenario or its recorded world is not the scenario's.
 Already-recorded evidence in the frozen format stays readable, and so does a trial as
 livingproof-verifier records it (see the [guide](guide.md)). The generic
 Gherkin vocabulary and MCAP runner are not implemented yet.

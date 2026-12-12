@@ -15,7 +15,9 @@ recorded ``parameters``. A limit the record does not give leaves its step ``NOT_
 (``missing_threshold``). A recorded ``fits_width`` that is false is graded before anything else: the robot
 does not fit the scenario, so no step is graded against limits that are meaningless for it (the
 lateral limit is negative), every step is ``INCONCLUSIVE`` and the result carries one verdict-tier
-finding that says why. That uses the contract's existing vocabulary only.
+finding that says why. For the straight-route scenario, which has no world file, a recorded world whose
+sha256 is missing or is not that scenario's world is treated the same way: its route, exit and walls
+cannot be trusted. That uses the contract's existing vocabulary only.
 """
 
 from __future__ import annotations
@@ -140,7 +142,9 @@ def read_signals(observations: list, walls: tuple[str, ...] | None) -> dict:
     for observation in observations:
         found = _position(observation)
         if found is None:
-            base.problem = height.problem = "an observation has no finite base_pose.position"
+            base.problem = height.problem = (
+                "an observation has no finite time_s or base_pose.position"
+            )
             base.rows, height.rows = [], []
             break
         time, (x, y, z) = found
@@ -193,6 +197,16 @@ def thresholds_from_parameters(parameters: dict, document: dict) -> tuple[dict, 
     return thresholds, missing
 
 
+def _recorded_span(observations: list) -> tuple[float | None, float]:
+    """``(time of the last observation, time between the last two)``; ``(None, 0)`` if unknown."""
+    times = [o.get("time_s") if isinstance(o, dict) else None for o in observations[-2:]]
+    if not times or not _num(times[-1]):
+        return None, 0.0
+    if len(times) == 2 and _num(times[0]) and times[1] > times[0]:
+        return times[-1], times[1] - times[0]
+    return times[-1], 0.0
+
+
 def _fits_width(parameters) -> bool | None:
     recorded = parameters.get(FITS_WIDTH) if isinstance(parameters, dict) else None
     if recorded is None or isinstance(recorded, bool):
@@ -230,6 +244,21 @@ def _width_finding(parameters: dict, trial_name: str) -> dict:
     }
 
 
+def _world_finding(recorded_world, trial_name: str) -> dict:
+    digest = recorded_world.get("sha256") if isinstance(recorded_world, dict) else None
+    told = f"sha256 {digest[:12]}" if isinstance(digest, str) and digest else "no sha256"
+    return {
+        "text": (
+            f"The recorded world ({told}) is not the world this scenario is graded on, "
+            "so its route, exit and walls cannot be trusted and no step was graded."
+        ),
+        "severity": "unknown world",
+        "trial": trial_name[:40],
+        "tier": result.TIER,
+        "reported_by": result.DISPLAY_NAME,
+    }
+
+
 def grade(
     manifest: dict, trial: dict, observations: list, thresholds: dict | None, world, document
 ) -> tuple[list[dict], list[dict]]:
@@ -243,6 +272,14 @@ def grade(
     if fits is False:
         why = "the robot does not fit the scenario (recorded fits_width is false), so it was not graded"
         return _not_graded(document, why), [_width_finding(parameters, trial["name"])]
+    if world is None and frozen_wall_names(manifest.get("world")) is None:
+        # The straight route, its exit and its walls are the frozen world's. A recorded world that
+        # is not that world (no sha256, or another one) has geometry nothing here can trust.
+        why = (
+            "the recorded world is not the scenario's world (its sha256 is missing or differs), "
+            "so the route, the exit and the walls are unknown and it was not graded"
+        )
+        return _not_graded(document, why), [_world_finding(manifest.get("world"), trial["name"])]
     if trial.get("outcome") == "ERROR":
         why = "the verifier recorded this trial as ERROR, which is not a robot result"
         return _not_graded(document, why), []
@@ -264,7 +301,7 @@ def grade(
         route = checks._route_from_world(world, document)
     walls = wall_names(world, manifest.get("world"))
     signals = read_signals(observations, walls)
-    last = observations[-1].get("time_s") if isinstance(observations[-1], dict) else None
+    last, interval = _recorded_span(observations)
     steps = runner.grade_signals(
         signals,
         [],
@@ -273,7 +310,8 @@ def grade(
         document,
         world,
         missing=missing or None,
-        recorded_until=last if _num(last) else None,
+        recorded_until=last,
+        interval=interval,
     )
     return steps, []
 
