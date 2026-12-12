@@ -180,10 +180,10 @@ def _sha256(path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _unusable(name: str, signal: _Signal | None, binding: dict):
+def _unusable(name: str, signal: _Signal | None, unbound: list):
     """The step result when the observable is unbound or its recording is unusable, else None."""
     if signal is None:
-        reason = next((u.get("reason") for u in binding["unbound"] if u.get("id") == name), None)
+        reason = next((u.get("reason") for u in unbound if u.get("id") == name), None)
         why = f" ({reason})" if reason else ""
         return (
             NOT_EVALUATED,
@@ -201,10 +201,34 @@ def _samples(signal: _Signal) -> list[list[float]]:
     return [[row["t"], row["x"], row["y"]] for row in signal.rows]
 
 
-def _exit(samples, limits, route, exit_place):
+def covers_limit(recorded_until: float, interval: float, limit: float) -> bool:
+    """Whether a recording that ends at ``recorded_until`` shows the whole time up to ``limit``.
+
+    It does when it reaches the limit, or when its next observation, one ``interval`` later, would
+    come after the limit: a crossing it has not seen would then be recorded after the limit too.
+    A limit that falls between two observations is covered by the sample interval, not by a fixed
+    tolerance. Only float rounding is tolerated, relative to the limit.
+    """
+    tolerance = 1e-9 * max(1.0, abs(limit))
+    return recorded_until >= limit - tolerance or recorded_until + interval > limit + tolerance
+
+
+def _exit(samples, limits, route, exit_place, recorded_until=None, interval=0.0):
+    """The exit step. ``recorded_until`` is how long a recording runs, when that is not implied.
+
+    A recording that stops before the time limit without crossing has not shown the base failing
+    to cross within the limit, so that is inconclusive rather than a fail. ``interval`` is the
+    recording's time between observations; see :func:`covers_limit`.
+    """
     crossing = checks.first_crossing(samples, route, exit_place)
     limit = limits["time_limit"]
     if crossing is None:
+        if recorded_until is not None and not covers_limit(recorded_until, interval, limit):
+            return (
+                INCONCLUSIVE,
+                f"the recording ends at {recorded_until:.2f} s, before the {limit:.2f} s limit, "
+                "without crossing the exit",
+            )
         return FAIL, f"the base did not cross the exit within {limit:.2f} s"
     if crossing[0] > limit:
         return FAIL, f"exit at {crossing[0]:.2f} s > {limit:.2f} s"
@@ -287,6 +311,38 @@ def run_trial(
     limits = _limits(document, thresholds, missing)
     route, exit_place = checks._route_from_world(world, document)
     signals = read_signals(mcap_path, binding)
+    steps = grade_signals(
+        signals,
+        binding["unbound"],
+        limits,
+        (route, exit_place),
+        document,
+        world,
+        steps=steps,
+        missing=missing,
+    )
+    return {"trial_id": binding["trial_id"], "steps": steps}
+
+
+def grade_signals(
+    signals,
+    unbound,
+    limits,
+    route_and_exit,
+    document,
+    world,
+    *,
+    steps=None,
+    missing=None,
+    recorded_until=None,
+    interval=0.0,
+) -> list[dict]:
+    """One verdict per step from the observables read for a trial, however they were read.
+
+    ``signals`` maps an observable to its :class:`_Signal`; a missing one is unbound, with the
+    reason ``unbound`` gives. ``limits`` are resolved, and ``missing`` names the ones that could not be.
+    """
+    route, exit_place = route_and_exit
     by_name = {check["evaluator"]: check for check in document["checks"]}
     rules = {name: check["fail_when"] for name, check in by_name.items()}
     needs = {check["evaluator"]: check.get("limit") for check in document["checks"]}
@@ -317,13 +373,15 @@ def run_trial(
             continue
         name = RULE_OBSERVABLE[rule]
         signal = signals.get(name)
-        blocked = _unusable(name, signal, binding)
+        blocked = _unusable(name, signal, unbound)
         if blocked is not None:
             verdict, summary, reason = blocked
         else:
             reason = None
             if rule == "absent-or-greater-than-limit":
-                verdict, summary = _exit(_samples(signal), limits, route, exit_place)
+                verdict, summary = _exit(
+                    _samples(signal), limits, route, exit_place, recorded_until, interval
+                )
             elif rule == "greater-than-limit":
                 verdict, summary = _lateral(_samples(signal), limits, route)
             elif rule == "not-empty":
@@ -338,7 +396,7 @@ def run_trial(
         if reason:
             item["reason"] = reason
         results.append(item)
-    return {"trial_id": binding["trial_id"], "steps": results}
+    return results
 
 
 def main(argv: list[str] | None = None) -> int:

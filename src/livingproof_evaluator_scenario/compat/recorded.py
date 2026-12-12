@@ -149,6 +149,11 @@ def outside_segment_text(observed: str, limit_text: str, seed_text: str) -> str:
 
 
 FROZEN_SCENARIO = "walk-hallway"
+# The frozen scenario has no world file here. livingproof-verifier records the world it ran on by id,
+# version and sha256, so the frozen world is named by that digest: hallway-open 0.1.0's world.json.
+# Its wall geometries are what a recorded contact is matched against.
+FROZEN_WORLD_SHA256 = "d60bb8aa6a72c8403fb6674cc9d803962c1484bc3e163527988e8c57ccec775c"
+FROZEN_WALLS = ("wall-left", "wall-right")
 # Frozen evidence that does not name a scenario is the frozen scenario's.
 FROZEN_EVIDENCE = {
     "livingproof-hallway-evidence/1.0.0": "walk-hallway@0.1.0",
@@ -159,6 +164,13 @@ FROZEN_EVIDENCE = {
 def frozen_scenario_for(evidence_format: object) -> str | None:
     """``id@revision`` of the scenario that frozen evidence format belongs to, else ``None``."""
     return FROZEN_EVIDENCE.get(evidence_format) if isinstance(evidence_format, str) else None
+
+
+def frozen_wall_names(world: object) -> tuple[str, ...] | None:
+    """The frozen world's wall geometry names when a recorded ``world`` is that world, else ``None``."""
+    if isinstance(world, dict) and world.get("sha256") == FROZEN_WORLD_SHA256:
+        return FROZEN_WALLS
+    return None
 
 
 def is_frozen_scenario(name: str) -> bool:

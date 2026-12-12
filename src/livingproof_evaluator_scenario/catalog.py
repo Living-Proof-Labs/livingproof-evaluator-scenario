@@ -31,7 +31,10 @@ def _dict(value: object) -> dict:
 
 
 def scenario_identity(manifest: dict) -> tuple[str, str] | None:
-    """``(id, revision)`` from the plan, the lock, or a frozen evidence format."""
+    """``(id, revision)`` from the plan, the lock, the recorded run's ``scenario``, or a frozen format.
+
+    livingproof-verifier records the scenario reference as the manifest's top-level ``scenario``.
+    """
     texts: list[str] = []
     plan_scenario = _dict(manifest.get("plan")).get("scenario")
     if isinstance(plan_scenario, str):
@@ -39,6 +42,9 @@ def scenario_identity(manifest: dict) -> tuple[str, str] | None:
     lock_scenario = _dict(_dict(manifest.get("lock")).get("content")).get("scenario")
     if isinstance(lock_scenario, str):
         texts.append(lock_scenario)
+    recorded_scenario = manifest.get("scenario")
+    if isinstance(recorded_scenario, str):
+        texts.append(recorded_scenario)
     frozen = frozen_scenario_for(manifest.get("format"))
     if not texts and frozen is not None:
         texts.append(frozen)
@@ -86,9 +92,12 @@ def catalog_inputs(
     worlds = _root(worlds_root, "--worlds-root", scenario)
 
     locked = _dict(_dict(_dict(manifest.get("lock")).get("content")).get("world"))
-    digest = locked.get("sha256")
+    # A run the verifier recorded has no lock: its ``world`` carries the id, version and sha256.
+    digest = locked.get("sha256") or _dict(manifest.get("world")).get("sha256")
     if not isinstance(digest, str) or not digest:
-        raise EvaluationError("manifest field 'lock.content.world.sha256' is missing.")
+        raise EvaluationError(
+            "manifest field 'lock.content.world.sha256' (or 'world.sha256') is missing."
+        )
     named = manifest.get("world")
     if not isinstance(named, dict) or "id" not in named or "version" not in named:
         raise EvaluationError(

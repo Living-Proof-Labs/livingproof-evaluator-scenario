@@ -1,0 +1,30 @@
+{
+  "format": "livingproof-run-manifest/0.1",
+  "run_id": "verifier-run-fixture-into-wall",
+  "scenario": "walk-hallway@0.1.0",
+  "world": {
+    "id": "hallway-open",
+    "version": "0.1.0",
+    "sha256": "d60bb8aa6a72c8403fb6674cc9d803962c1484bc3e163527988e8c57ccec775c"
+  },
+  "parameters": {
+    "command_speed": 0.5,
+    "wall_clearance": 0.05,
+    "route_length": 5.5,
+    "clear_width": 1.5,
+    "robot_width": 0.52,
+    "robot_class": "humanoid",
+    "fall_base_height": 0.05,
+    "time_limit": 27.0,
+    "lateral_limit": 0.49,
+    "exit_segment": 0.75,
+    "fall_height": 0.05,
+    "fits_width": true
+  },
+  "trial": {
+    "name": "into-wall",
+    "path": "trials/into-wall/trial.json",
+    "sha256": "550e7dcf6b29f3c7b2e8fcc9fcf682092a9f92b26bcba7e25c40a22187023664",
+    "outcome": "PASS"
+  }
+}
