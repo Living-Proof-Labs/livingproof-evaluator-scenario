@@ -149,6 +149,9 @@ def outside_segment_text(observed: str, limit_text: str, seed_text: str) -> str:
 
 
 FROZEN_SCENARIO = "walk-hallway"
+# Only this revision is frozen. Later revisions name their world (walk-hallway 0.2.0 is on the
+# bounded hallway-open 0.2.0) and are graded on it through the catalog roots like any other.
+FROZEN_REVISION = "0.1.0"
 # The frozen scenario has no world file here. livingproof-verifier records the world it ran on by id,
 # version and sha256, so the frozen world is named by that digest: hallway-open 0.1.0's world.json.
 # Its wall geometries are what a recorded contact is matched against.
@@ -174,5 +177,10 @@ def frozen_wall_names(world: object) -> tuple[str, ...] | None:
 
 
 def is_frozen_scenario(name: str) -> bool:
-    """True for the frozen straight-route scenario, which has no world document."""
+    """True for the frozen straight-route scenario's name, whatever the revision."""
     return name == FROZEN_SCENARIO
+
+
+def is_frozen_revision(name: str, revision: str) -> bool:
+    """True only for the frozen straight-route revision, which has no world document."""
+    return is_frozen_scenario(name) and revision == FROZEN_REVISION

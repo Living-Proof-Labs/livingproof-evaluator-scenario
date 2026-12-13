@@ -1,0 +1,19 @@
+{
+  "note": "Byte copies of released catalog files. sha256 is of the copied file.",
+  "files": {
+    "parameters.json": {
+      "repository": "Living-Proof-Labs/robot-capability-specs",
+      "tag": "v5.0.0",
+      "commit": "b0ae50619205c380fbed23a2fefb1917dfe2817a",
+      "path": "specs/scenarios/walk-hallway/parameters.json",
+      "sha256": "8df74d25bc723a54dba7931c14e011649d01c403b975a3b70c2e5c43b9dc1d10"
+    },
+    "world.json": {
+      "repository": "Living-Proof-Labs/livingproof-worlds",
+      "tag": "v2.0.0",
+      "commit": "c8dc39c0855119acb9571772ed76d940c6829729",
+      "path": "worlds/hallway-open/0.2.0/world.json",
+      "sha256": "fe8c81dc891c91f5793529eccd4604e18dc3fdd817293416287e133bb8a7db61"
+    }
+  }
+}
