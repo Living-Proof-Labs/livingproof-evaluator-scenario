@@ -165,8 +165,10 @@ lookup capability-verifier's `grading_inputs` makes, so the results match what c
 own wrappers write for the same inputs.
 
 - A manifest the verifier recorded names its scenario in `scenario` and its world's sha256 in `world.sha256`.
-- walk-hallway, and evidence that names no scenario, has no world. The roots are ignored, the vendored
-  hallway parameters apply, and the results are byte-identical to a run without roots.
+- walk-hallway@0.1.0, and evidence that names no scenario, has no world. The roots are ignored, the
+  vendored hallway parameters apply, and the results are byte-identical to a run without roots.
+- walk-hallway@0.2.0 and later revisions are on the bounded hallway-open world (0.2.0), so they are
+  graded like any other scenario: both roots are needed.
 - Any other scenario needs both roots. A missing root, a root that is not a directory, a missing file,
   a parameter file for another scenario, a lock with no world sha256, or a sha256 that differs from the
   lock's prints `ERROR` and exits 1. Nothing is written.

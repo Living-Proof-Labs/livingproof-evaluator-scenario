@@ -10,7 +10,8 @@ sha256). The files are not in the manifest. They live in two checkouts a caller 
 
 ``catalog_inputs`` is the one place that reads the lock. It does what capability-verifier's
 ``grading_inputs`` does: the frozen straight-route scenario (and evidence that names no scenario) has
-no world, so it returns ``(None, None)`` and the vendored parameters apply. Any other scenario needs both
+no world, so it returns ``(None, None)`` and the vendored parameters apply. Only its first
+revision is frozen; a later revision of that scenario names its world and takes the catalog path. Any other scenario needs both
 roots, the parameter file for that scenario and revision, and the world whose sha256 the lock
 recorded. Anything else raises ``EvaluationError``, so a lock whose shape changes fails loudly
 instead of grading on a default.
@@ -22,7 +23,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from livingproof_evaluator_scenario.compat import frozen_scenario_for, is_frozen_scenario
+from livingproof_evaluator_scenario.compat import frozen_scenario_for, is_frozen_revision
 from livingproof_evaluator_scenario.errors import EvaluationError
 
 
@@ -84,7 +85,7 @@ def catalog_inputs(
 ) -> tuple[dict | None, dict | None]:
     """``(world, parameters)`` for the evaluator, or ``(None, None)`` for the frozen scenario."""
     identity = scenario_identity(manifest) if isinstance(manifest, dict) else None
-    if identity is None or is_frozen_scenario(identity[0]):
+    if identity is None or is_frozen_revision(*identity):
         return None, None
     name, revision = identity
     scenario = f"{name}@{revision}"
