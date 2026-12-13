@@ -33,7 +33,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/living-proof-labs/livingproof:12.1.0-development@sha256:e5b8f793151b8587eba8beb5cf3b2e550dfa806f3c14e23d7963cc4c94229947
+      image: ghcr.io/living-proof-labs/livingproof:14.1.0-development@sha256:70f934a9cfc5cb570cf0be443e292e7410864979a4fbd9a87a01b0453521ccbf
       options: --user root
     defaults:
       run:
@@ -198,7 +198,7 @@ jobs:
     name: system-test
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
-    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@66dee0105b8c3771986cff7756ff4edf3713a8ee # v12.1.0
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@b88dd0648e242d6463f77fa8e9692ef042613946 # v14.1.0
     permissions:
       contents: read
       actions: read
@@ -272,7 +272,7 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/living-proof-labs/livingproof:12.1.0-development@sha256:e5b8f793151b8587eba8beb5cf3b2e550dfa806f3c14e23d7963cc4c94229947
+      image: ghcr.io/living-proof-labs/livingproof:14.1.0-development@sha256:70f934a9cfc5cb570cf0be443e292e7410864979a4fbd9a87a01b0453521ccbf
       options: --user root
     defaults:
       run:
