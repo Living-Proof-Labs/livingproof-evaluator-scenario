@@ -33,7 +33,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/living-proof-labs/livingproof:14.1.0-development@sha256:70f934a9cfc5cb570cf0be443e292e7410864979a4fbd9a87a01b0453521ccbf
+      image: ghcr.io/living-proof-labs/livingproof:16.1.2-development@sha256:c27448d1ec1be812e8da65629dc69978d23999b66a0225d3dca49d302f1d58c0
       options: --user root
     defaults:
       run:
@@ -174,7 +174,7 @@ jobs:
       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@d344c3ab5fd51db5529dde3e2f69bbc07a660320 # v1.5.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@23d1e0e5b80c0ecf01f842d31d3ec014431d038e # v1.5.1
     with:
       replay-tag: ${{ inputs.release_tag || '' }}
   manual:
@@ -198,7 +198,7 @@ jobs:
     name: system-test
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
-    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@57a2ad47b9195af2dc7acd0c05ac5732578b87fa # v14.1.1
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@95f73586a5606c280006e163b754b3ad12013278 # v16.1.2
     permissions:
       contents: read
       actions: read
@@ -254,7 +254,7 @@ jobs:
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@d344c3ab5fd51db5529dde3e2f69bbc07a660320 # v1.5.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@23d1e0e5b80c0ecf01f842d31d3ec014431d038e # v1.5.1
     with:
       draft-release: true
   package-release:
@@ -272,7 +272,7 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/living-proof-labs/livingproof:14.1.0-development@sha256:70f934a9cfc5cb570cf0be443e292e7410864979a4fbd9a87a01b0453521ccbf
+      image: ghcr.io/living-proof-labs/livingproof:16.1.2-development@sha256:c27448d1ec1be812e8da65629dc69978d23999b66a0225d3dca49d302f1d58c0
       options: --user root
     defaults:
       run:
@@ -362,7 +362,7 @@ jobs:
           printf '%s  SHA256SUMS\n' "$CHECKSUM_DIGEST" | sha256sum --check --strict
           sha256sum --check --strict SHA256SUMS
       - name: Publish verified distributions and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@c798a6c8c397a65a224119fe715a37f6355d5d1b # v10.0.11
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@f23eaf5adc732d33a288624060ebc8809a8c77ec # v10.0.15
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
