@@ -100,8 +100,10 @@ def test_playground_steps_pass_and_stock_steps_keep_the_failed_checks():
     assert failed_ids
     assert [by_id[ident]["verdict"] for ident in failed_ids] == ["FAIL"] * len(failed_ids)
     for ident, step in by_id.items():
-        assert step["summary"] == stored[ident]["rationale"]
+        assert step["summary"] == stored[ident]["rationale"].replace(" (trial 1)", "")
         assert step["verdict"] == ("PASS" if stored[ident]["status"] == "PASS" else "FAIL")
+        assert isinstance(step.get("title"), str) and step["title"]
+        assert isinstance(step.get("description"), str) and step["description"]
     assert stock["descriptor"]["findings"] == []
 
 

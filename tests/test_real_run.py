@@ -61,10 +61,20 @@ def test_real_run_parity(definition_id):
         completed_at=WHEN,
     )
     stored_steps = stored_result["scenario"]["steps"]
-    assert document["scenario"]["steps"] == [
+    assert [
         {"id": step["id"], "verdict": step["verdict"], "summary": step["summary"]}
+        for step in document["scenario"]["steps"]
+    ] == [
+        {
+            "id": step["id"],
+            "verdict": step["verdict"],
+            "summary": step["summary"].removesuffix(f" (trial {trial['index']})"),
+        }
         for step in stored_steps
     ]
+    for step in document["scenario"]["steps"]:
+        assert isinstance(step.get("title"), str) and step["title"]
+        assert isinstance(step.get("description"), str) and step["description"]
     for produced, stored in zip(got, stored_steps, strict=True):
         assert produced["details"]["observed"] == next(
             assessment["details"]["observed"]

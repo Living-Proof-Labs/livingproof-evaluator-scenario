@@ -184,3 +184,56 @@ def is_frozen_scenario(name: str) -> bool:
 def is_frozen_revision(name: str, revision: str) -> bool:
     """True only for the frozen straight-route revision, which has no world document."""
     return is_frozen_scenario(name) and revision == FROZEN_REVISION
+
+
+def frozen_world(half_width: float = 0.75) -> dict:
+    """Frozen straight-route world geometry and places (hallway-open 0.1.0)."""
+    half = half_width if _num(half_width) and half_width > 0 else 0.75
+    return {
+        "id": "hallway-open",
+        "title": "hallway",
+        "geometry": [
+            {
+                "name": "floor",
+                "type": "box",
+                "role": "floor",
+                "centre": [0.0, 0.0, -0.05],
+                "size": [6.0, 1.8, 0.1],
+            },
+            {
+                "name": "wall-left",
+                "type": "box",
+                "role": "wall",
+                "centre": [0.0, 0.825, 1.25],
+                "size": [6.0, 0.15, 2.5],
+            },
+            {
+                "name": "wall-right",
+                "type": "box",
+                "role": "wall",
+                "centre": [0.0, -0.825, 1.25],
+                "size": [6.0, 0.15, 2.5],
+            },
+        ],
+        "places": [
+            {
+                "name": "entrance",
+                "type": "segment",
+                "points": [[-3.0, -half, 0.0], [-3.0, half, 0.0]],
+                "reference": [-3.0, 0.0, 0.0],
+            },
+            {
+                "name": "exit",
+                "type": "segment",
+                "points": [[_EXIT_X, -half, 0.0], [_EXIT_X, half, 0.0]],
+                "reference": [_EXIT_X, 0.0, 0.0],
+            },
+            {"name": "passage-centreline", "type": "polyline", "points": list(_ROUTE)},
+            {
+                "name": "spawn-entrance",
+                "type": "pose",
+                "position": [-2.5, 0.0, 0.0],
+                "yaw_deg": 0.0,
+            },
+        ],
+    }

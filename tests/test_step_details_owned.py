@@ -66,7 +66,8 @@ def test_step_details_validate_with_no_contract_schema_available():
         lambda d: d.update(unit=""),
         lambda d: d.update(margin="0.12"),
         lambda d: d.update(observed=None),
-        lambda d: d.update(time=1.0),
+        lambda d: d.update(time="1.0"),
+        lambda d: d.update(unknown=1.0),
     ],
 )
 def test_bad_step_details_are_refused_by_the_local_definition(mutate):
@@ -75,3 +76,12 @@ def test_bad_step_details_are_refused_by_the_local_definition(mutate):
     errors = list(_self_contained().iter_errors(bad))
     assert errors
     assert all(list(error.absolute_path)[:3] == ["steps", 0, "details"] for error in errors)
+
+
+def test_step_details_with_time_alone_or_alongside_scalar_are_valid():
+    with_time = copy.deepcopy(PAYLOAD)
+    with_time["steps"][0]["details"]["time"] = 1.0
+    assert list(_self_contained().iter_errors(with_time)) == []
+    time_only = copy.deepcopy(PAYLOAD)
+    time_only["steps"][0]["details"] = {"time": 1.0}
+    assert list(_self_contained().iter_errors(time_only)) == []

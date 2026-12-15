@@ -30,6 +30,15 @@ The evaluator identifies itself in the report with a one-colour Living Proof Lab
 
 It is `livingproof-evaluator-implementation/1`, with `kind` `scenario` and `grading` `robot`, checked against the schemas of the `livingproof-evaluator` package, a locked development dependency. The trial command is the evidence manifest, `--out {result_dir}`, and optional `--specs-root {specs_root}` and `--worlds-root {worlds_root}`. It takes no thresholds file: the limits are resolved from the evidence manifest, and the optional `--thresholds FILE` flag, which the descriptor does not pass, replaces them. The file also declares `python -m livingproof_evaluator_scenario.media`, with the same two optional roots and no `--world {world}`. Exit 0 writes results. Exit 1 is a refusal or an uncaught crash, and the descriptor maps that code to `refused`. Exit 2 is an argparse usage error. The descriptor does not list it, so exit 2, and any other code it does not list, is a failure.
 
+## Report view
+
+Graded trials emit step `title`, `description`, and `details.time` fields along with a
+top-down `path-map.svg` (or `<trial_id>-path-map.svg` for multi-trial runs) referenced in
+`inputs` with role `evaluator-output`. The standalone static view under
+`src/livingproof_evaluator_scenario/view/` is registered under the
+`livingproof.evaluator_views` entry point group for `livingproof-reporter`. See
+[the report view guide](docs/evaluator-view.md) for layout and `livingproof-view/1` notes.
+
 ## Develop
 
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). [Task](https://taskfile.dev) 3.54.0 runs the same commands continuous integration runs. This repository has no published development image yet.

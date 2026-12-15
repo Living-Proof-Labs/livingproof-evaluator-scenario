@@ -155,13 +155,27 @@ def test_identical_limits_have_byte_identical_provenance_and_different_limits_do
         assert cited["sha256"] == _sha(tmp_path / "first" / THRESHOLDS_FILENAME)
         assert _thresholds(different)["sha256"] != digest
         assert _thresholds(different)["sha256"] == _sha(tmp_path / "other" / THRESHOLDS_FILENAME)
-        evidence = [item for item in document["inputs"] if item["role"] != THRESHOLDS_ROLE]
-        assert evidence == [item for item in different["inputs"] if item["role"] != THRESHOLDS_ROLE]
+        evidence = [
+            item
+            for item in document["inputs"]
+            if item["role"] not in (THRESHOLDS_ROLE, "evaluator-output")
+        ]
+        assert evidence == [
+            item
+            for item in different["inputs"]
+            if item["role"] not in (THRESHOLDS_ROLE, "evaluator-output")
+        ]
         assert [item["role"] for item in document["inputs"]] == [
             "observation",
             "manifest",
             THRESHOLDS_ROLE,
+            "evaluator-output",
         ]
+        # The SVG header prints the active time limit, so its digest reflects different thresholds too.
+        out_first = [item for item in document["inputs"] if item["role"] == "evaluator-output"]
+        out_diff = [item for item in different["inputs"] if item["role"] == "evaluator-output"]
+        assert len(out_first) == 1 and out_first[0]["uri"].endswith("-path-map.svg")
+        assert out_first[0]["sha256"] != out_diff[0]["sha256"]
 
 
 def test_an_unknown_parameter_document_records_its_digest_without_a_tag(tmp_path):

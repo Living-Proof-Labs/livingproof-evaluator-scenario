@@ -182,3 +182,13 @@ The repository root file `livingproof-evaluator.json` is the implementation desc
 The trial entry is the command under Evaluate the stored fixture: the manifest, `--out`, and the optional catalog roots `--specs-root` and `--worlds-root`. The descriptor names that output directory `{result_dir}` and the two roots `{specs_root}` and `{worlds_root}` as conditionals. It also names the media command with those same two roots, and no `--world {world}`. Optional timestamps stay at their defaults. The trial command sets `--completed-at` from `--started-at`, and the media command has `--started-at` only.
 
 Exit 0 writes results. Exit 1 is a refusal or an uncaught crash. Exit 2, from argparse, is not listed, so it is a failure. The check against the livingproof-evaluator package schemas is described in [Verification](verification.md).
+
+## Report view and `path-map.svg` output
+
+When grading produces position samples over a known world (from `--world`, `--worlds-root`,
+or the frozen straight-route world), `result.write_run`, `verifier_run.write_run`, and
+`media.write_media_run` write `path-map.svg` (or `<trial_id>-path-map.svg` for multi-trial
+runs) alongside the trial result JSON files and cite it in `inputs` with role
+`evaluator-output`. Each step in `scenario.steps` also includes `title`, `description`,
+and optional `details.time`. See [Report view](evaluator-view.md) for layout and integration
+details.

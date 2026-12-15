@@ -20,9 +20,17 @@ import re
 from importlib import resources
 from pathlib import Path
 
-from livingproof_evaluator_scenario.checks import INSUFFICIENT, assess, limits_from_thresholds
-from livingproof_evaluator_scenario.compat import require_evidence_format
+from livingproof_evaluator_scenario import path_map
+from livingproof_evaluator_scenario.checks import (
+    INSUFFICIENT,
+    _seed,
+    assess,
+    limits_from_thresholds,
+)
+from livingproof_evaluator_scenario.compat import frozen_world, require_evidence_format
 from livingproof_evaluator_scenario.errors import EvaluationError
+from livingproof_evaluator_scenario.observation import departure_state
+from livingproof_evaluator_scenario.step_metadata import is_finite_number, step_copy, step_details
 from livingproof_evaluator_scenario.compat.recorded import (
     PARAMETERS_COMMIT,
     PARAMETERS_PATH,
@@ -163,6 +171,71 @@ def thresholds_input(
     return {"role": THRESHOLDS_ROLE, "uri": uri, "sha256": hashlib.sha256(raw).hexdigest()}
 
 
+def _step_details_from_check(check: dict | None, item: dict, verdict: str) -> dict | None:
+    raw_details = item.get("details")
+    if not isinstance(raw_details, dict) or not raw_details:
+        return None
+    rule = check.get("fail_when") if isinstance(check, dict) else None
+    failures = raw_details.get("failures")
+    first_failure = (
+        failures[0]
+        if isinstance(failures, list) and failures and isinstance(failures[0], dict)
+        else None
+    )
+    event_time = raw_details.get("time")
+    if event_time is None and first_failure is not None:
+        event_time = first_failure.get("time")
+    obs = raw_details.get("observed")
+    thr = raw_details.get("threshold")
+    margin = raw_details.get("margin")
+    if rule == "absent-or-greater-than-limit":
+        if is_finite_number(obs) and is_finite_number(thr):
+            unit = (
+                first_failure.get("unit")
+                if first_failure and isinstance(first_failure.get("unit"), str)
+                else "s"
+            )
+            computed_margin = (
+                margin if is_finite_number(margin) else round(float(thr) - float(obs), 6)
+            )
+            return step_details(
+                observed=obs, threshold=thr, margin=computed_margin, unit=unit, time=event_time
+            )
+        return step_details(time=event_time)
+    if rule in ("greater-than-limit", "less-than-limit"):
+        if is_finite_number(obs) and is_finite_number(thr) and is_finite_number(margin):
+            return step_details(
+                observed=obs, threshold=thr, margin=margin, unit="m", time=event_time
+            )
+        return step_details(time=event_time)
+    if rule == "not-empty":
+        if (
+            verdict == "FAIL"
+            and first_failure is not None
+            and is_finite_number(first_failure.get("observed"))
+        ):
+            depth = float(first_failure["observed"])
+            return step_details(
+                observed=depth,
+                threshold=0.0,
+                margin=round(-depth, 6),
+                unit="m",
+                time=event_time,
+            )
+        if is_finite_number(obs) and is_finite_number(thr):
+            return step_details(
+                observed=obs, threshold=thr, margin=0, unit="contacts", time=event_time
+            )
+        return step_details(time=event_time)
+    if rule == "not-in-order":
+        if verdict == "PASS" and isinstance(obs, list) and obs:
+            last_entered = obs[-1].get("time") if isinstance(obs[-1], dict) else None
+            if is_finite_number(last_entered):
+                event_time = last_entered
+        return step_details(time=event_time)
+    return step_details(time=event_time)
+
+
 def trial_result(
     observation: dict,
     thresholds: dict,
@@ -194,12 +267,31 @@ def trial_result(
     ]
     inputs.append(thresholds_input(thresholds, parameters))
     _inputs(inputs)
+    assessed = assess(observation, thresholds, trial_id, seed, world=world, parameters=parameters)
+    document = parameters_document() if parameters is None else parameters
+    limits = limits_from_thresholds(document, thresholds)
+    by_name = {check["evaluator"]: check for check in document["checks"]}
+    suffix = _seed(seed)
     steps = []
-    for item in assess(observation, thresholds, trial_id, seed, world=world, parameters=parameters):
+    for item in assessed:
         verdict = _VERDICT.get(item["status"])
         if verdict is None:
             raise ValueError(f"check {item['evaluator']} returned {item['status']!r}")
-        steps.append({"id": item["evaluator"], "verdict": verdict, "summary": item["rationale"]})
+        step_id = item["evaluator"]
+        check = by_name.get(step_id)
+        title, description = step_copy(check, step_id, document, limits)
+        summary = item["rationale"].replace(suffix, "") if suffix else item["rationale"]
+        step: dict = {
+            "id": step_id,
+            "title": title,
+            "description": description,
+            "verdict": verdict,
+            "summary": summary,
+        }
+        details = _step_details_from_check(check, item, verdict)
+        if details is not None:
+            step["details"] = details
+        steps.append(step)
     version = package_version()
     return {
         "format": "livingproof-evaluator-result/1.1.0",
@@ -247,7 +339,7 @@ def write_run(
     world: dict | None = None,
     parameters: dict | None = None,
 ) -> list[Path]:
-    """Write one result file per trial, and ``thresholds.json`` beside them.
+    """Write one result file per trial, ``thresholds.json``, and ``path-map.svg`` beside them.
 
     The file name of each result is the result id. ``thresholds.json`` is the
     canonical limits every result in this call cites. Its bytes are what the
@@ -264,8 +356,13 @@ def write_run(
     bound = thresholds_bytes(thresholds, parameters)
     configuration = manifest["configuration"]["name"]
     manifest_bytes = manifest_path.read_bytes()
+    param_doc = parameters_document() if parameters is None else parameters
+    limits = limits_from_thresholds(param_doc, thresholds)
+    map_world = world if world is not None else frozen_world(limits.get("exit_segment", 0.75))
     documents = []
+    extra_files: list[tuple[str, bytes]] = []
     ordered = sorted(manifest["trials"]["results"], key=lambda item: item["index"])
+    single_trial = len(ordered) == 1
     for trial in ordered:
         index = trial["index"]
         ident = trial_id(configuration, index)
@@ -297,11 +394,41 @@ def write_run(
             )
         except EvaluationError as exc:
             raise EvaluationError(_with_trial(str(exc), index, trial["path"], ident)) from exc
+        trace = observation.get("trace") if isinstance(observation, dict) else None
+        samples = trace.get("samples") if isinstance(trace, dict) else None
+        map_filename = (
+            path_map.PATH_MAP_FILENAME if single_trial else f"{ident}-{path_map.PATH_MAP_FILENAME}"
+        )
+        map_artifact = path_map.build_path_map(
+            samples,
+            map_world,
+            param_doc,
+            limits,
+            document["scenario"]["steps"],
+            end=observation.get("end") if isinstance(observation, dict) else None,
+            departure=departure_state(observation) if isinstance(observation, dict) else None,
+            wall_contacts=observation.get("wall_contacts")
+            if isinstance(observation, dict)
+            else None,
+            filename=map_filename,
+        )
+        if map_artifact is not None:
+            svg_bytes = map_artifact.svg.encode("utf-8")
+            document["inputs"].append(
+                {
+                    "role": "evaluator-output",
+                    "uri": map_artifact.filename,
+                    "sha256": hashlib.sha256(svg_bytes).hexdigest(),
+                }
+            )
+            extra_files.append((map_artifact.filename, svg_bytes))
         documents.append((f"{ident}.json", json.dumps(document, indent=2) + "\n"))
     written = []
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / THRESHOLDS_FILENAME).write_bytes(bound)
+    for name, raw_bytes in extra_files:
+        (out_dir / name).write_bytes(raw_bytes)
     for name, text in documents:
         path = out_dir / name
         path.write_text(text, encoding="utf-8")

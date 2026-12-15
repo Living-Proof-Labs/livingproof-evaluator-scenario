@@ -28,6 +28,7 @@ nav:
   - Documentation home: https://docs.livingprooflabs.com/
   - Start here: index.md
   - Guides: guide.md
+  - Report view: evaluator-view.md
   - Reference: reference.md
   - Verification: verification.md
   - Contribute: contribute.md

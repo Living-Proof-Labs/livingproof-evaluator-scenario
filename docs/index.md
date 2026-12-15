@@ -30,3 +30,10 @@ These are source links; find available rendered manuals through
 [Source](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario) ·
 [Help / report an issue](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/issues) ·
 [License](license.md) · [Version and source](version.md)
+
+## Report view
+
+Evaluated trials emit plain step titles, one-line descriptions, step timing/measurement
+details, and a top-down `path-map.svg` diagram rendered inside Living Proof Labs capability
+reports. See the [report view guide](evaluator-view.md) for the rendered map, check cards,
+and `livingproof-view/1` packaging details.

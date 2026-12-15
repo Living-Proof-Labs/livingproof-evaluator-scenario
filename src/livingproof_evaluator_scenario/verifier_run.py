@@ -27,10 +27,11 @@ import json
 import math
 from pathlib import Path
 
-from livingproof_evaluator_scenario import checks, media, result, runner
-from livingproof_evaluator_scenario.compat import frozen_wall_names, straight_route
+from livingproof_evaluator_scenario import checks, media, path_map, result, runner
+from livingproof_evaluator_scenario.compat import frozen_wall_names, frozen_world, straight_route
 from livingproof_evaluator_scenario.errors import EvaluationError
 from livingproof_evaluator_scenario.runner import INCONCLUSIVE
+from livingproof_evaluator_scenario.step_metadata import step_copy
 
 SOURCE = "the trial's observations"
 FITS_WIDTH = "fits_width"
@@ -217,12 +218,22 @@ def _fits_width(parameters) -> bool | None:
     )
 
 
-def _not_graded(document: dict, summary: str, steps=None) -> list[dict]:
+def _not_graded(document: dict, summary: str, steps=None, limits: dict | None = None) -> list[dict]:
+    by_name = {check["evaluator"]: check for check in document["checks"]}
     names = [check["evaluator"] for check in document["checks"]]
-    return [
-        {"id": step, "verdict": INCONCLUSIVE, "summary": summary}
-        for step in (names if steps is None else steps)
-    ]
+    out = []
+    for step_id in names if steps is None else steps:
+        title, description = step_copy(by_name.get(step_id), step_id, document, limits)
+        out.append(
+            {
+                "id": step_id,
+                "title": title,
+                "description": description,
+                "verdict": INCONCLUSIVE,
+                "summary": summary,
+            }
+        )
+    return out
 
 
 def _width_finding(parameters: dict, trial_name: str) -> dict:
@@ -259,19 +270,19 @@ def _world_finding(recorded_world, trial_name: str) -> dict:
     }
 
 
-def grade(
+def _grade_with_context(
     manifest: dict, trial: dict, observations: list, thresholds: dict | None, world, document
-) -> tuple[list[dict], list[dict]]:
-    """``(steps, findings)`` for the recorded trial.
-
-    ``thresholds`` replace the recorded limits when given. ``world`` is the scenario's world
-    document, or ``None`` for the straight-route scenario, which has none.
-    """
+) -> tuple[list[dict], list[dict], dict | None, dict | None]:
     parameters = manifest.get("parameters")
     fits = _fits_width(parameters)
     if fits is False:
         why = "the robot does not fit the scenario (recorded fits_width is false), so it was not graded"
-        return _not_graded(document, why), [_width_finding(parameters, trial["name"])]
+        return (
+            _not_graded(document, why),
+            [_width_finding(parameters, trial["name"])],
+            None,
+            None,
+        )
     if world is None and frozen_wall_names(manifest.get("world")) is None:
         # The straight route, its exit and its walls are the frozen world's. A recorded world that
         # is not that world (no sha256, or another one) has geometry nothing here can trust.
@@ -279,12 +290,17 @@ def grade(
             "the recorded world is not the scenario's world (its sha256 is missing or differs), "
             "so the route, the exit and the walls are unknown and it was not graded"
         )
-        return _not_graded(document, why), [_world_finding(manifest.get("world"), trial["name"])]
+        return (
+            _not_graded(document, why),
+            [_world_finding(manifest.get("world"), trial["name"])],
+            None,
+            None,
+        )
     if trial.get("outcome") == "ERROR":
         why = "the verifier recorded this trial as ERROR, which is not a robot result"
-        return _not_graded(document, why), []
+        return _not_graded(document, why), [], None, None
     if not observations:
-        return _not_graded(document, "the trial file has no observations"), []
+        return _not_graded(document, "the trial file has no observations"), [], None, None
     if thresholds is None:
         thresholds, missing = thresholds_from_parameters(parameters, document)
     else:
@@ -313,7 +329,32 @@ def grade(
         recorded_until=last,
         interval=interval,
     )
-    return steps, []
+    return steps, [], limits, signals
+
+
+def grade(
+    manifest: dict, trial: dict, observations: list, thresholds: dict | None, world, document
+) -> tuple[list[dict], list[dict]]:
+    """``(steps, findings)`` for the recorded trial.
+
+    ``thresholds`` replace the recorded limits when given. ``world`` is the scenario's world
+    document, or ``None`` for the straight-route scenario, which has none.
+    """
+    steps, findings, _, _ = _grade_with_context(
+        manifest, trial, observations, thresholds, world, document
+    )
+    return steps, findings
+
+
+def _trial_end(raw: bytes) -> str | None:
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    if isinstance(parsed, dict):
+        end = parsed.get("end")
+        return end if isinstance(end, str) else None
+    return None
 
 
 def write_run(
@@ -326,7 +367,7 @@ def write_run(
     parameters: dict | None = None,
     thresholds: dict | None = None,
 ) -> list[Path]:
-    """Write the result for the recorded trial, and ``thresholds.json`` beside it.
+    """Write the result for the recorded trial, ``thresholds.json``, and ``path-map.svg`` (when available).
 
     ``thresholds`` replace the recorded limits when given. Nothing is written if the trial
     cannot be graded.
@@ -335,7 +376,9 @@ def write_run(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     trial, observations, raw = read_trial(manifest_path, manifest)
     document = parameters if parameters is not None else checks.parameters_document()
-    steps, findings = grade(manifest, trial, observations, thresholds, world, document)
+    steps, findings, limits, signals = _grade_with_context(
+        manifest, trial, observations, thresholds, world, document
+    )
     if thresholds is None:
         graded, missing = thresholds_from_parameters(manifest.get("parameters"), document)
     else:
@@ -355,10 +398,41 @@ def write_run(
             "sha256": hashlib.sha256(bound).hexdigest(),
         },
     ]
+    map_artifact = None
+    if signals is not None and signals["base"].rows:
+        map_world = world
+        if map_world is None and frozen_wall_names(manifest.get("world")) is not None:
+            half_width = (
+                limits["exit_segment"]
+                if isinstance(limits, dict) and "exit_segment" in limits
+                else 0.75
+            )
+            map_world = frozen_world(half_width)
+        samples = [[row["t"], row["x"], row["y"]] for row in signals["base"].rows]
+        map_artifact = path_map.build_path_map(
+            samples,
+            map_world,
+            document,
+            limits,
+            steps,
+            end=_trial_end(raw),
+            wall_contacts=signals["body_contact"].rows,
+        )
+        if map_artifact is not None:
+            svg_bytes = map_artifact.svg.encode("utf-8")
+            inputs.append(
+                {
+                    "role": "evaluator-output",
+                    "uri": map_artifact.filename,
+                    "sha256": hashlib.sha256(svg_bytes).hexdigest(),
+                }
+            )
     written_document = media._document(ident, steps, inputs, started_at, completed_at, findings)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / result.THRESHOLDS_FILENAME).write_bytes(bound)
+    if map_artifact is not None:
+        (out_dir / map_artifact.filename).write_bytes(map_artifact.svg.encode("utf-8"))
     path = out_dir / f"{ident}.json"
     path.write_text(json.dumps(written_document, indent=2) + "\n", encoding="utf-8")
     return [path]
