@@ -80,3 +80,11 @@ A ready workflow is not proof of a live site. After an authorized merge and
 successful deployment, verify its actual URL, `build.json` source revision,
 README journey, navigation, deep links, search and desktop/mobile/keyboard use
 before advertising a live manual or adding it to the organization directory.
+
+## System test report
+
+Each verification run executes the shared end-to-end mock system test
+(`Living-Proof-Labs/livingproof/.github/workflows/system-test.yml`) against the
+candidate wheel. When built in continuous integration, the published manual and
+pull request previews include the passing [system test report](system-test/index.html)
+under `system-test/`.

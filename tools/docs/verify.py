@@ -40,7 +40,7 @@ class Page(HTMLParser):
 
 
 root = Path("artifacts/site").resolve()
-pages = {p: Page(p) for p in root.rglob("*.html")}
+pages = {p: Page(p) for p in root.rglob("*.html") if "system-test" not in p.relative_to(root).parts}
 assert root / "index.html" in pages, "Missing landing page"
 for path, page in pages.items():
     assert page.brand, f"Missing shared brand: {path}"
