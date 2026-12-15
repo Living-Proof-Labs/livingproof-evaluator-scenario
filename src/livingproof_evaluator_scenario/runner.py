@@ -31,6 +31,7 @@ from mcap.reader import make_reader
 
 from livingproof_evaluator_scenario import checks
 from livingproof_evaluator_scenario.errors import EvaluationError
+from livingproof_evaluator_scenario.step_metadata import limit_text, step_copy, step_details
 
 FORMAT = "livingproof-observation-binding/1.0.0"
 PASS, FAIL, INCONCLUSIVE, NOT_EVALUATED = "PASS", "FAIL", "INCONCLUSIVE", "NOT_EVALUATED"
@@ -213,16 +214,6 @@ def covers_limit(recorded_until: float, interval: float, limit: float) -> bool:
     return recorded_until >= limit - tolerance or recorded_until + interval > limit + tolerance
 
 
-def limit_text(value: float) -> str:
-    """A limit as a summary prints it: two decimals when that is the exact value, else all its digits.
-
-    ``27.0`` prints ``27.00`` and ``0.49`` prints ``0.49``, but ``2.605`` prints ``2.605``, never ``2.60``: the
-    printed limit is the one graded.
-    """
-    short = f"{value:.2f}"
-    return short if float(short) == value else repr(float(value))
-
-
 def _exit(samples, limits, route, exit_place, recorded_until=None, interval=0.0):
     """The exit step. ``recorded_until`` is how long a recording runs, when that is not implied.
 
@@ -238,12 +229,30 @@ def _exit(samples, limits, route, exit_place, recorded_until=None, interval=0.0)
                 INCONCLUSIVE,
                 f"the recording ends at {recorded_until:.2f} s, before the {limit_text(limit)} s limit, "
                 "without crossing the exit",
+                None,
             )
-        return FAIL, f"the base did not cross the exit within {limit_text(limit)} s"
+        end_time = recorded_until if recorded_until is not None else limit
+        return (
+            FAIL,
+            f"the base did not cross the exit within {limit_text(limit)} s",
+            step_details(time=end_time),
+        )
+    margin = round(limit - crossing[0], 4)
+    details = step_details(
+        observed=crossing[0],
+        threshold=limit,
+        margin=margin,
+        unit="s",
+        time=crossing[0],
+    )
     if crossing[0] > limit:
-        return FAIL, f"exit at {crossing[0]:.2f} s > {limit_text(limit)} s"
+        return FAIL, f"exit at {crossing[0]:.2f} s > {limit_text(limit)} s", details
     spare = limit - crossing[0]
-    return PASS, f"exit at {crossing[0]:.2f} s <= {limit_text(limit)} s ({spare:.2f} s spare)"
+    return (
+        PASS,
+        f"exit at {crossing[0]:.2f} s <= {limit_text(limit)} s ({spare:.2f} s spare)",
+        details,
+    )
 
 
 def _lateral(samples, limits, route):
@@ -251,20 +260,51 @@ def _lateral(samples, limits, route):
     distances = [(checks.trace_distance(route, [s[1], s[2], 0.0]), s[0]) for s in samples]
     over = next(((d, t) for d, t in distances if d > limit), None)
     if over is not None:
-        return FAIL, f"lateral {over[0]:.2f} m > {limit_text(limit)} m at {over[1]:.2f} s"
+        return (
+            FAIL,
+            f"lateral {over[0]:.2f} m > {limit_text(limit)} m at {over[1]:.2f} s",
+            step_details(
+                observed=over[0],
+                threshold=limit,
+                margin=round(limit - over[0], 6),
+                unit="m",
+                time=over[1],
+            ),
+        )
     far, when = max(distances)
-    return PASS, f"lateral {far:.2f} m <= {limit_text(limit)} m, largest at {when:.2f} s"
+    return (
+        PASS,
+        f"lateral {far:.2f} m <= {limit_text(limit)} m, largest at {when:.2f} s",
+        step_details(
+            observed=far,
+            threshold=limit,
+            margin=round(limit - far, 6),
+            unit="m",
+            time=when,
+        ),
+    )
 
 
 def _wall(signal: _Signal):
     if not signal.rows:
-        return PASS, "no wall contact"
+        return (
+            PASS,
+            "no wall contact",
+            step_details(observed=0, threshold=0, margin=0, unit="contacts"),
+        )
     first = signal.rows[0]
     more = f" (and {len(signal.rows) - 1} more)" if len(signal.rows) > 1 else ""
     return (
         FAIL,
         f"wall contact with {first['wall']} at {first['start']:.2f} s, "
         f"depth {first['depth']:.2f} m{more}",
+        step_details(
+            observed=first["depth"],
+            threshold=0.0,
+            margin=round(-first["depth"], 6),
+            unit="m",
+            time=first["start"],
+        ),
     )
 
 
@@ -274,16 +314,40 @@ def _in_order(check, signal, limits, route, exit_place, document, world):
     item = checks.fail_not_in_order(
         check, observation, limits, "recording", None, route, exit_place, document, world, None
     )
-    return {"PASS": PASS, "FAIL": FAIL}.get(item["status"], INCONCLUSIVE), item["rationale"]
+    verdict = {"PASS": PASS, "FAIL": FAIL}.get(item["status"], INCONCLUSIVE)
+    details_raw = item.get("details") or {}
+    event_time = details_raw.get("time")
+    if (
+        verdict == PASS
+        and isinstance(details_raw.get("observed"), list)
+        and details_raw["observed"]
+    ):
+        last_entered = details_raw["observed"][-1].get("time")
+        if _number(last_entered):
+            event_time = last_entered
+    return verdict, item["rationale"], step_details(time=event_time)
 
 
 def _fall(signal: _Signal, limits):
     limit = limits["fall_height"]
     low = min(signal.rows, key=lambda row: row["z"])
+    details = step_details(
+        observed=low["z"],
+        threshold=limit,
+        margin=round(low["z"] - limit, 6),
+        unit="m",
+        time=low["t"],
+    )
     if low["z"] < limit:
-        return FAIL, f"base height {low['z']:.2f} m < {limit_text(limit)} m at {low['t']:.2f} s"
-    return PASS, (
-        f"base height {low['z']:.2f} m >= {limit_text(limit)} m, lowest at {low['t']:.2f} s"
+        return (
+            FAIL,
+            f"base height {low['z']:.2f} m < {limit_text(limit)} m at {low['t']:.2f} s",
+            details,
+        )
+    return (
+        PASS,
+        f"base height {low['z']:.2f} m >= {limit_text(limit)} m, lowest at {low['t']:.2f} s",
+        details,
     )
 
 
@@ -301,18 +365,10 @@ def _limits(document: dict, thresholds: dict, missing: dict | None) -> dict:
     return checks.limits_from_thresholds(narrowed, thresholds)
 
 
-def run_trial(
+def run_trial_with_signals(
     mcap_path, binding, thresholds, world, *, steps=None, parameters=None, missing=None
-) -> dict:
-    """Verdicts for one trial: ``{"trial_id": ..., "steps": [{id, verdict, summary[, reason]}]}``.
-
-    ``binding`` is a merged binding (dict or file). Its recording sha256 must be that of
-    ``mcap_path``. ``thresholds`` and ``world`` are as for :func:`checks.assess`.
-
-    ``missing`` (limit name -> why) lists limits the caller could not resolve. A step that needs
-    one is ``NOT_EVALUATED`` (``missing_threshold``); nothing stands in for it. Without
-    ``missing`` every limit must be given, as before.
-    """
+) -> tuple[dict, dict[str, _Signal], dict, dict]:
+    """Grade one MCAP trial and return ``(payload, signals, document, limits)``."""
     binding = read_binding(binding)
     actual = _sha256(mcap_path)
     if actual != binding["recording"]["sha256"]:
@@ -324,7 +380,7 @@ def run_trial(
     limits = _limits(document, thresholds, missing)
     route, exit_place = checks._route_from_world(world, document)
     signals = read_signals(mcap_path, binding)
-    steps = grade_signals(
+    graded_steps = grade_signals(
         signals,
         binding["unbound"],
         limits,
@@ -334,7 +390,31 @@ def run_trial(
         steps=steps,
         missing=missing,
     )
-    return {"trial_id": binding["trial_id"], "steps": steps}
+    return {"trial_id": binding["trial_id"], "steps": graded_steps}, signals, document, limits
+
+
+def run_trial(
+    mcap_path, binding, thresholds, world, *, steps=None, parameters=None, missing=None
+) -> dict:
+    """Verdicts for one trial: ``{"trial_id": ..., "steps": [{id, title, description, verdict, summary[, details][, reason]}]}``.
+
+    ``binding`` is a merged binding (dict or file). Its recording sha256 must be that of
+    ``mcap_path``. ``thresholds`` and ``world`` are as for :func:`checks.assess`.
+
+    ``missing`` (limit name -> why) lists limits the caller could not resolve. A step that needs
+    one is ``NOT_EVALUATED`` (``missing_threshold``); nothing stands in for it. Without
+    ``missing`` every limit must be given, as before.
+    """
+    payload, _, _, _ = run_trial_with_signals(
+        mcap_path,
+        binding,
+        thresholds,
+        world,
+        steps=steps,
+        parameters=parameters,
+        missing=missing,
+    )
+    return payload
 
 
 def grade_signals(
@@ -361,11 +441,15 @@ def grade_signals(
     needs = {check["evaluator"]: check.get("limit") for check in document["checks"]}
     results = []
     for step in steps if steps is not None else list(rules):
+        check = by_name.get(step)
+        title, description = step_copy(check, step, document, limits)
         rule = rules.get(step)
         if rule not in RULE_OBSERVABLE:
             results.append(
                 {
                     "id": step,
+                    "title": title,
+                    "description": description,
                     "verdict": NOT_EVALUATED,
                     "summary": f"step {step!r} is not one this evaluator knows",
                     "reason": "unknown_step",
@@ -377,6 +461,8 @@ def grade_signals(
             results.append(
                 {
                     "id": step,
+                    "title": title,
+                    "description": description,
                     "verdict": NOT_EVALUATED,
                     "summary": f"the run manifest does not give {limit_name} ({missing[limit_name]}), "
                     "so the step was not evaluated",
@@ -389,23 +475,32 @@ def grade_signals(
         blocked = _unusable(name, signal, unbound)
         if blocked is not None:
             verdict, summary, reason = blocked
+            details = None
         else:
             reason = None
             if rule == "absent-or-greater-than-limit":
-                verdict, summary = _exit(
+                verdict, summary, details = _exit(
                     _samples(signal), limits, route, exit_place, recorded_until, interval
                 )
             elif rule == "greater-than-limit":
-                verdict, summary = _lateral(_samples(signal), limits, route)
+                verdict, summary, details = _lateral(_samples(signal), limits, route)
             elif rule == "not-empty":
-                verdict, summary = _wall(signal)
+                verdict, summary, details = _wall(signal)
             elif rule == "not-in-order":
-                verdict, summary = _in_order(
+                verdict, summary, details = _in_order(
                     by_name[step], signal, limits, route, exit_place, document, world
                 )
             else:
-                verdict, summary = _fall(signal, limits)
-        item = {"id": step, "verdict": verdict, "summary": summary}
+                verdict, summary, details = _fall(signal, limits)
+        item: dict = {
+            "id": step,
+            "title": title,
+            "description": description,
+            "verdict": verdict,
+            "summary": summary,
+        }
+        if details is not None:
+            item["details"] = details
         if reason:
             item["reason"] = reason
         results.append(item)

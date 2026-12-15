@@ -35,7 +35,7 @@ from livingproof_scenario_parameters.parameters import (
     round_half_even_binary,
 )
 
-from livingproof_evaluator_scenario import result, runner
+from livingproof_evaluator_scenario import path_map, result, runner
 from livingproof_evaluator_scenario.catalog import catalog_inputs
 from livingproof_evaluator_scenario.checks import limits_alias, parameters_document
 from livingproof_evaluator_scenario.errors import EvaluationError
@@ -48,10 +48,14 @@ THRESHOLDS_URI = "media/" + result.THRESHOLDS_FILENAME
 
 
 def source_digest() -> str:
-    """sha256 over this package's source files (path and bytes, sorted)."""
+    """sha256 over this package's source and view files (path and bytes, sorted)."""
     root = Path(__file__).resolve().parent
     digest = hashlib.sha256()
-    for path in sorted(p for p in root.rglob("*") if p.suffix in (".py", ".json") and p.is_file()):
+    for path in sorted(
+        p
+        for p in root.rglob("*")
+        if p.suffix in (".py", ".json", ".html", ".css", ".js") and p.is_file()
+    ):
         digest.update(
             path.relative_to(root).as_posix().encode() + b"\0" + path.read_bytes() + b"\0"
         )
@@ -229,7 +233,10 @@ def write_media_run(
     manifest_ref = {"role": "manifest", "uri": manifest_path.name, "sha256": _sha256(manifest_path)}
     evaluator_ref = {"role": EVALUATOR_ROLE, "uri": identity.strip(), "sha256": source_digest()}
     documents = []
-    for trial in sorted(trials, key=lambda item: item["index"]):
+    extra_files: list[tuple[str, bytes]] = []
+    ordered = sorted(trials, key=lambda item: item["index"])
+    single_trial = len(ordered) == 1
+    for trial in ordered:
         number = trial["index"]
         if "binding" not in trial:
             raise EvaluationError(
@@ -239,31 +246,64 @@ def write_media_run(
         mcap = _listed(media_dir, trial.get("mcap"), "mcap", number)
         binding = _listed(media_dir, trial.get("binding"), "binding", number)
         ident = result.trial_id(configuration, number)
-        payload = runner.run_trial(
+        payload, signals, param_doc, resolved_limits = runner.run_trial_with_signals(
             mcap, binding, thresholds, world, parameters=parameters, missing=missing or None
         )
         steps = payload["steps"]
+        inputs = [
+            {
+                "role": "recording",
+                "uri": trial["mcap"]["path"],
+                "sha256": _sha256(mcap),
+            },
+            {
+                "role": "binding",
+                "uri": trial["binding"]["path"],
+                "sha256": _sha256(binding),
+            },
+            manifest_ref,
+            threshold_ref,
+            evaluator_ref,
+        ]
+        base_sig = signals.get("base")
+        samples = (
+            runner._samples(base_sig)
+            if base_sig is not None and base_sig.problem is None and base_sig.rows
+            else []
+        )
+        contact_sig = signals.get("body_contact")
+        wall_contacts = (
+            contact_sig.rows if contact_sig is not None and contact_sig.problem is None else []
+        )
+        map_filename = (
+            path_map.PATH_MAP_FILENAME if single_trial else f"{ident}-{path_map.PATH_MAP_FILENAME}"
+        )
+        map_artifact = path_map.build_path_map(
+            samples,
+            world,
+            param_doc,
+            resolved_limits,
+            steps,
+            wall_contacts=wall_contacts,
+            filename=map_filename,
+        )
+        if map_artifact is not None:
+            svg_bytes = map_artifact.svg.encode("utf-8")
+            inputs.append(
+                {
+                    "role": "evaluator-output",
+                    "uri": map_artifact.filename,
+                    "sha256": hashlib.sha256(svg_bytes).hexdigest(),
+                }
+            )
+            extra_files.append((map_artifact.filename, svg_bytes))
         documents.append(
             (
                 f"{ident}.json",
                 _document(
                     ident,
                     steps,
-                    [
-                        {
-                            "role": "recording",
-                            "uri": trial["mcap"]["path"],
-                            "sha256": _sha256(mcap),
-                        },
-                        {
-                            "role": "binding",
-                            "uri": trial["binding"]["path"],
-                            "sha256": _sha256(binding),
-                        },
-                        manifest_ref,
-                        threshold_ref,
-                        evaluator_ref,
-                    ],
+                    inputs,
                     started_at,
                     completed_at,
                 ),
@@ -273,6 +313,8 @@ def write_media_run(
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / THRESHOLDS_URI).parent.mkdir(parents=True, exist_ok=True)
     (out_dir / THRESHOLDS_URI).write_bytes(bound)
+    for name, raw_bytes in extra_files:
+        (out_dir / name).write_bytes(raw_bytes)
     written = []
     for name, document in documents:
         path = out_dir / name

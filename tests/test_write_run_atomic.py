@@ -58,7 +58,8 @@ def test_a_good_run_still_writes_every_trial_and_the_thresholds(tmp_path):
     out = tmp_path / "out"
     written = _write(FIXTURES / "playground" / "manifest.json", out)
     names = sorted(p.name for p in out.iterdir())
-    assert names == sorted([p.name for p in written] + ["thresholds.json"])
+    expected_maps = [f"{p.stem}-path-map.svg" for p in written]
+    assert names == sorted([p.name for p in written] + expected_maps + ["thresholds.json"])
 
 
 def test_unknown_format_error_names_the_trial(tmp_path):

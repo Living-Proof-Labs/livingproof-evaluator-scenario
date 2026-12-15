@@ -46,14 +46,18 @@ WHEN = "2026-11-16T12:00:00Z"
 STRAIGHT_WHEN = "2026-11-13T00:00:00Z"
 THRESHOLDS = {"time_limit": 27.0, "lateral_limit": 0.49, "half_width": 0.75, "fall_height": 0.5}
 THROUGH = [(-2.5, 0.0), (0.0, 0.0), (0.0, 3.2)]
-# What the trial CLI wrote for the straight-route evidence before roots existed: the sha256 of each
-# file with the two version stamps blanked (the installed version differs between environments), and
-# --started-at and --completed-at fixed. Captured from release v1.7.2 before this change.
-FROZEN_GOLDEN = {
-    "stock-seed-01.json": "0f04991b92b201633009dada60214f9c4eda095adfe66c3bae3b77a9caff2050",
-    "stock-seed-02.json": "34f5c2ed2d8b4f14e0d706fdc8f917928e897246fd41d22dd4ae98872d14fc3f",
-    "stock-seed-03.json": "757598421d982d3af0324610b50eb91972704101fd52c41d8865a90228e420fa",
-    "thresholds.json": "b63a428713b4db8c99189d269bf82a9a1849eb63d373ac82bbae3847b82bcb83",
+# Thresholds digest has stayed invariant since release v1.7.2; result files now also carry
+# title, description, details, and path-map.svg outputs, so plain/rooted/absent parity checks
+# compare across those three modes directly.
+FROZEN_THRESHOLDS_SHA = "b63a428713b4db8c99189d269bf82a9a1849eb63d373ac82bbae3847b82bcb83"
+FROZEN_FILES = {
+    "stock-seed-01.json",
+    "stock-seed-01-path-map.svg",
+    "stock-seed-02.json",
+    "stock-seed-02-path-map.svg",
+    "stock-seed-03.json",
+    "stock-seed-03-path-map.svg",
+    "thresholds.json",
 }
 
 
@@ -115,14 +119,15 @@ def _blank_versions(raw: bytes) -> bytes:
 
 
 def _digests(directory: Path) -> dict[str, str]:
-    """sha256 of every file under the directory, with the version stamps blanked."""
-    return {
-        p.relative_to(directory).as_posix(): hashlib.sha256(
-            _blank_versions(p.read_bytes())
-        ).hexdigest()
-        for p in sorted(directory.rglob("*"))
-        if p.is_file()
-    }
+    """sha256 of every file under the directory, with result version stamps blanked."""
+    out: dict[str, str] = {}
+    for p in sorted(directory.rglob("*")):
+        if not p.is_file():
+            continue
+        raw = p.read_bytes()
+        payload = _blank_versions(raw) if p.suffix == ".json" else raw
+        out[p.relative_to(directory).as_posix()] = hashlib.sha256(payload).hexdigest()
+    return out
 
 
 def _trial(tmp_path: Path, manifest: Path, out: str, *extra: str, when: str = WHEN) -> int:
@@ -317,7 +322,8 @@ def test_trial_results_equal_capability_verifiers_for_walk_corner(tmp_path, caps
     assert code == 0, capsys.readouterr().err
     assert _digests(tmp_path / "declared") == _digests(tmp_path / "reference")
     assert "thresholds.json" in _digests(tmp_path / "declared")
-    assert len(_digests(tmp_path / "declared")) == 2
+    assert "path-map.svg" in _digests(tmp_path / "declared")
+    assert len(_digests(tmp_path / "declared")) == 3
 
 
 def test_trial_results_depend_on_the_parameter_file_the_root_holds(tmp_path) -> None:
@@ -356,9 +362,13 @@ def test_trial_frozen_scenario_is_byte_identical_with_and_without_roots(tmp_path
         "rooted": ["--specs-root", str(specs), "--worlds-root", str(worlds)],
         "absent": ["--specs-root", none, "--worlds-root", none],
     }
+    digests = {}
     for name, extra in runs.items():
         assert _trial(tmp_path, STRAIGHT_MANIFEST, name, *extra, when=STRAIGHT_WHEN) == 0, name
-        assert _digests(tmp_path / name) == FROZEN_GOLDEN, name
+        digests[name] = _digests(tmp_path / name)
+        assert set(digests[name]) == FROZEN_FILES
+        assert digests[name]["thresholds.json"] == FROZEN_THRESHOLDS_SHA
+    assert digests["plain"] == digests["rooted"] == digests["absent"]
 
 
 def test_trial_frozen_scenario_equals_the_library_call_the_command_made_before(tmp_path) -> None:
@@ -473,7 +483,8 @@ def test_media_results_equal_capability_verifiers_for_walk_corner(tmp_path, caps
     )
     assert code == 0, capsys.readouterr().err
     assert _digests(tmp_path / "declared") == _digests(tmp_path / "reference")
-    assert len(_digests(tmp_path / "declared")) == 2
+    assert "path-map.svg" in _digests(tmp_path / "declared")
+    assert len(_digests(tmp_path / "declared")) == 3
 
 
 def test_media_world_flag_alone_is_what_the_command_did_before(tmp_path) -> None:
@@ -491,7 +502,7 @@ def test_media_world_flag_alone_is_what_the_command_did_before(tmp_path) -> None
     )
     assert _media(manifest, directory, tmp_path / "legacy", "--world", str(world)) == 0
     assert _digests(tmp_path / "legacy") == _digests(tmp_path / "reference")
-    assert len(_digests(tmp_path / "legacy")) == 3
+    assert len(_digests(tmp_path / "legacy")) == 5
 
 
 def test_media_walk_corner_without_both_roots_exits_1_and_writes_nothing(tmp_path, capsys) -> None:
