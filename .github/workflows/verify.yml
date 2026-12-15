@@ -180,7 +180,7 @@ jobs:
   manual:
     # Pull request preview from the candidate, and the workflow_dispatch retry of an
     # existing published tag. A main push builds manual-release after the release (#91).
-    needs: version
+    needs: [version, system-test]
     if: >-
       needs.version.result == 'success' &&
       ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
@@ -194,6 +194,7 @@ jobs:
       version: ${{ needs.version.outputs.semver-version }}
       plan-run: ${{ needs.version.outputs.run-id }}
       plan-attempt: ${{ needs.version.outputs.run-attempt }}
+      system-test-report: ${{ needs.system-test.result == 'success' && format('scenario-candidate-report-pass-{0}-{1}', github.run_id, github.run_attempt) || '' }}
   system-test:
     name: system-test
     needs: [package-candidate]
@@ -402,7 +403,7 @@ jobs:
   manual-release:
     # Release-first (#91): the Pages manual for the release's version and commit,
     # built only when this push published tag v<version> at github.sha.
-    needs: [release, publish-release]
+    needs: [release, publish-release, system-test]
     if: >-
       !cancelled() &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
@@ -421,6 +422,7 @@ jobs:
       version: ${{ needs.release.outputs.version }}
       plan-run: ${{ github.run_id }}
       plan-attempt: ${{ github.run_attempt }}
+      system-test-report: ${{ needs.system-test.result == 'success' && format('scenario-candidate-report-pass-{0}-{1}', github.run_id, github.run_attempt) || '' }}
   deploy:
     # A main push deploys manual-release; the workflow_dispatch retry deploys manual.
     needs: [manual, manual-release, release, publish-release]

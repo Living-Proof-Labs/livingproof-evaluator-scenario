@@ -20,6 +20,10 @@ on:
       plan-attempt:
         type: string
         required: true
+      system-test-report:
+        type: string
+        required: false
+        default: ''
     outputs:
       pages-commit:
         value: ${{ jobs.build.outputs.pages-commit }}
@@ -110,6 +114,12 @@ jobs:
         with:
           destination: artifacts/docs-brand.css
       - run: task docs:build
+      - name: Include published system test report
+        if: ${{ inputs.system-test-report != '' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.system-test-report }}
+          path: artifacts/site/system-test
       - run: task docs:verify
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -136,6 +146,7 @@ jobs:
               raise SystemExit('Pages build does not match the exact source, version, run and attempt')
           PY
           tar --dereference --hard-dereference -C artifacts/site -cf "$RUNNER_TEMP/artifact.tar" .
+          cp "$RUNNER_TEMP/artifact.tar" "$RUNNER_TEMP/pr-preview.tar"
           digest=$(sha256sum "$RUNNER_TEMP/artifact.tar")
           {
             printf 'attempt=%s\nname=github-pages-%s\n' "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ATTEMPT"
@@ -148,6 +159,13 @@ jobs:
           name: ${{ steps.package.outputs.name }}
           path: ${{ runner.temp }}/artifact.tar
           retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          name: pr-preview-site
+          path: ${{ runner.temp }}/pr-preview.tar
+          retention-days: 14
           if-no-files-found: error
   verify-pages-artifact:
     needs: build
