@@ -85,6 +85,11 @@
       "Checks that the robot stays within the lateral distance limit from the route.",
     ],
     [
+      "lateral-limit",
+      "Stays near the route",
+      "Checks that the robot stays within the lateral distance limit from the route.",
+    ],
+    [
       "route-limit",
       "Stays near the route",
       "Checks that the robot stays within the lateral distance limit from the route.",
@@ -100,6 +105,8 @@
       "Checks that the robot base stays at or above the fall height limit.",
     ],
   ];
+
+  const THEME_TOKEN_RE = /^(?:--)?[a-z0-9-]+$/;
 
   const appEl = document.getElementById("app");
   const pendingReads = new Map();
@@ -147,7 +154,7 @@
     const tokens = theme.tokens;
     if (tokens && typeof tokens === "object") {
       for (const [key, value] of Object.entries(tokens)) {
-        if (typeof key === "string" && key && typeof value === "string") {
+        if (typeof key === "string" && THEME_TOKEN_RE.test(key) && typeof value === "string") {
           const prop = key.startsWith("--") ? key : `--${key}`;
           root.style.setProperty(prop, value);
         }
@@ -436,7 +443,10 @@
     if (byUri) {
       return byUri;
     }
-    return files.find((file) => isSvg(file)) || null;
+    if (inputs.length === 0) {
+      return files.find((file) => isSvg(file)) || null;
+    }
+    return null;
   }
 
   function renderError(title, detail) {
@@ -656,7 +666,7 @@
     if (!msg || typeof msg !== "object") {
       return;
     }
-    if (typeof msg.protocol === "string" && msg.protocol !== PROTOCOL) {
+    if (msg.protocol !== PROTOCOL) {
       return;
     }
     if (msg.type === "init") {
@@ -672,7 +682,9 @@
     } else if (msg.type === "file") {
       handleFileResponse(msg);
     } else if (msg.type === "page") {
-      applyPage(msg.mode);
+      if (typeof msg.mode === "string") {
+        applyPage(msg.mode);
+      }
       reportHeight();
     }
   });

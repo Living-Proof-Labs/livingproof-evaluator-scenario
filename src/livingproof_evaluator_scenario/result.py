@@ -223,10 +223,6 @@ def _step_details_from_check(check: dict | None, item: dict, verdict: str) -> di
                 time=event_time,
             )
         if is_finite_number(obs) and is_finite_number(thr):
-            if is_finite_number(margin):
-                return step_details(
-                    observed=obs, threshold=thr, margin=margin, unit="m", time=event_time
-                )
             return step_details(
                 observed=obs, threshold=thr, margin=0, unit="contacts", time=event_time
             )

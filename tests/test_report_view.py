@@ -36,13 +36,6 @@ VERIFIER_RUN_FIXTURES = FIXTURES / "verifier-run"
 STRAIGHT_FIXTURES = FIXTURES / "run-43159586597"
 CORNER_FIXTURES = FIXTURES / "sim-v3.2.0-route"
 
-CSP_META = (
-    '<meta http-equiv="Content-Security-Policy" '
-    "content=\"default-src 'none'; script-src 'self'; style-src 'self'; "
-    "img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; "
-    "connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'\" />"
-)
-# Match reporter's CSP regardless of self-closing slash or multiline formatting.
 CSP_CONTENT = (
     "default-src 'none'; script-src 'self'; style-src 'self'; "
     "img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; "
@@ -208,26 +201,52 @@ def test_verifier_run_failing_highlights_wall_and_numbers_missed_markers(tmp_pat
 
 
 def test_verifier_run_early_refusal_and_empty_observations_emit_no_svg(tmp_path) -> None:
-    run_dir = tmp_path / "run"
-    shutil.copytree(VERIFIER_RUN_FIXTURES / "centre", run_dir)
-    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
-    manifest["parameters"]["fits_width"] = False
-    manifest["parameters"]["lateral_limit"] = -0.1
-    (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    def _run_case(name: str, mutate_manifest, mutate_trial=None) -> dict:
+        run_dir = tmp_path / name / "run"
+        shutil.copytree(VERIFIER_RUN_FIXTURES / "centre", run_dir)
+        manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+        mutate_manifest(manifest)
+        if mutate_trial is not None:
+            trial_path = run_dir / manifest["trial"]["path"]
+            raw_trial = json.loads(trial_path.read_text(encoding="utf-8"))
+            updated_trial = mutate_trial(raw_trial)
+            trial_bytes = (json.dumps(updated_trial) + "\n").encode("utf-8")
+            trial_path.write_bytes(trial_bytes)
+            manifest["trial"]["sha256"] = hashlib.sha256(trial_bytes).hexdigest()
+        (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
-    out = tmp_path / "out"
-    written = verifier_run.write_run(
-        run_dir / "manifest.json",
-        out,
-        started_at=STARTED,
-        completed_at=STARTED,
+        out = tmp_path / name / "out"
+        written = verifier_run.write_run(
+            run_dir / "manifest.json",
+            out,
+            started_at=STARTED,
+            completed_at=STARTED,
+        )
+        doc = json.loads(written[0].read_text(encoding="utf-8"))
+        _validate_result_payload(doc)
+        assert not (out / path_map.PATH_MAP_FILENAME).exists()
+        assert not any(item["role"] == "evaluator-output" for item in doc["inputs"])
+        assert all(
+            step["verdict"] == "INCONCLUSIVE" and step["title"] for step in doc["scenario"]["steps"]
+        )
+        return doc
+
+    _run_case(
+        "fits",
+        lambda m: m["parameters"].update({"fits_width": False, "lateral_limit": -0.1}),
     )
-    doc = json.loads(written[0].read_text(encoding="utf-8"))
-    _validate_result_payload(doc)
-    assert not (out / path_map.PATH_MAP_FILENAME).exists()
-    assert not any(item["role"] == "evaluator-output" for item in doc["inputs"])
-    assert all(
-        step["verdict"] == "INCONCLUSIVE" and step["title"] for step in doc["scenario"]["steps"]
+    _run_case(
+        "error",
+        lambda m: m["trial"].update({"outcome": "ERROR"}),
+    )
+    _run_case(
+        "unknown-world",
+        lambda m: m["world"].update({"sha256": "0" * 64}),
+    )
+    _run_case(
+        "empty-obs",
+        lambda _m: None,
+        lambda t: {**t, "observations": []},
     )
 
 
@@ -434,6 +453,120 @@ def test_media_write_media_run_emits_svg_for_single_and_multi_trial(tmp_path) ->
 def test_build_path_map_returns_none_without_trajectory_or_world() -> None:
     assert path_map.build_path_map([], STRAIGHT_WORLD, None, {}, []) is None
     assert path_map.build_path_map([[0.0, 0.0, 0.0]], None, None, {}, []) is None
+
+
+def test_build_path_map_handles_traversal_world_entrance_and_inconclusive_legend() -> None:
+    traversal_world = {
+        "title": "Corner world",
+        "geometry": [
+            {"name": "floor", "role": "floor", "centre": [0.0, 0.5, -0.05], "size": [6.0, 4.0, 0.1]}
+        ],
+        "places": [
+            {
+                "name": "end-west",
+                "type": "segment",
+                "points": [[-3.0, -0.75, 0.0], [-3.0, 0.75, 0.0]],
+            },
+            {
+                "name": "end-north",
+                "type": "segment",
+                "points": [[-0.75, 3.0, 0.0], [0.75, 3.0, 0.0]],
+            },
+            {
+                "name": "route-forward",
+                "type": "polyline",
+                "points": [[-3.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 3.0, 0.0]],
+            },
+        ],
+        "traversals": [
+            {"name": "forward", "from": "end-west", "route": "route-forward", "finish": "end-north"}
+        ],
+    }
+    params = {"places": {"route": "route-forward", "exit": "end-north", "through": []}}
+    steps = [
+        {
+            "id": "exit-reached",
+            "title": "Reaches the exit in time",
+            "verdict": "INCONCLUSIVE",
+            "summary": "too short",
+        },
+        {"id": "no-fall", "title": "Stays upright", "verdict": "PASS", "summary": "ok"},
+    ]
+    art = path_map.build_path_map(
+        [[0.0, -2.5, 0.0], [1.0, -1.0, 0.0]],
+        traversal_world,
+        params,
+        {"lateral_limit": 0.49, "time_limit": 27.0},
+        steps,
+    )
+    assert art is not None
+    _parse_and_check_svg(art.svg)
+    assert ">Entrance</text>" in art.svg
+    assert ">Exit</text>" in art.svg
+    assert ">Unverified</text>" in art.svg
+    assert ">Exit pass</text>" not in art.svg
+
+
+def test_media_failing_emits_missed_markers_and_unbound_base_emits_no_svg(tmp_path) -> None:
+    manifest, media_dir = make_run(tmp_path / "fail", "contact")
+    out_fail = tmp_path / "out-fail"
+    written = media.write_media_run(
+        manifest,
+        media_dir,
+        out_fail,
+        started_at=STARTED,
+        completed_at=STARTED,
+        world=STRAIGHT_WORLD,
+        identity=IDENTITY,
+    )
+    assert len(written) == 2
+    fail_docs = [json.loads(p.read_text(encoding="utf-8")) for p in written]
+    assert any(step["verdict"] == "FAIL" for doc in fail_docs for step in doc["scenario"]["steps"])
+    for result_path in written:
+        svg_file = out_fail / f"{result_path.stem}-{path_map.PATH_MAP_FILENAME}"
+        assert svg_file.is_file()
+        svg_text = svg_file.read_text(encoding="utf-8")
+        _parse_and_check_svg(svg_text)
+        if any(
+            s["verdict"] == "FAIL" for s in json.loads(result_path.read_text())["scenario"]["steps"]
+        ):
+            assert "Missed checks:" in svg_text
+
+    # Unbound base observable produces NOT_EVALUATED without crashing or emitting SVG
+    manifest_u, media_dir_u = make_run(tmp_path / "unbound", "clear")
+    index_path = media_dir_u / "media.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["trials"] = index["trials"][:1]
+    t1 = index["trials"][0]
+    bind_path = media_dir_u / t1["binding"]["path"]
+    bind_doc = json.loads(bind_path.read_text(encoding="utf-8"))
+    bind_doc["observables"].pop("base", None)
+    bind_doc["bound_observables"] = list(bind_doc["observables"])
+    bind_doc["unbound"].append({"id": "base", "reason": "no pose topic"})
+    bind_bytes = (json.dumps(bind_doc) + "\n").encode("utf-8")
+    bind_path.write_bytes(bind_bytes)
+    t1["binding"]["bytes"] = len(bind_bytes)
+    t1["binding"]["sha256"] = hashlib.sha256(bind_bytes).hexdigest()
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+    manifest_data = json.loads(manifest_u.read_text(encoding="utf-8"))
+    manifest_data["plan"]["trials"]["count"] = 1
+    manifest_u.write_text(json.dumps(manifest_data), encoding="utf-8")
+
+    out_unbound = tmp_path / "out-unbound"
+    written_u = media.write_media_run(
+        manifest_u,
+        media_dir_u,
+        out_unbound,
+        started_at=STARTED,
+        completed_at=STARTED,
+        world=STRAIGHT_WORLD,
+        identity=IDENTITY,
+    )
+    assert len(written_u) == 1
+    doc_u = json.loads(written_u[0].read_text(encoding="utf-8"))
+    assert not (out_unbound / path_map.PATH_MAP_FILENAME).exists()
+    assert not any(i["role"] == "evaluator-output" for i in doc_u["inputs"])
+    assert any(s["verdict"] == "NOT_EVALUATED" for s in doc_u["scenario"]["steps"])
 
 
 def test_view_bundle_meets_reporter_contract_and_entry_point() -> None:

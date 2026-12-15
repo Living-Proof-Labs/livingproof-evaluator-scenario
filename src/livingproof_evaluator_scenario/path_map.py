@@ -192,7 +192,20 @@ def _extract_world(world: dict, parameters: dict | None) -> dict:
 
     exit_name = param_places.get("exit") or "exit"
     exit_seg = _segment(exit_name)
-    entrance_seg = _segment("entrance")
+    entrance_name: object = "entrance"
+    traversals = world.get("traversals") if isinstance(world, dict) else None
+    if isinstance(traversals, list):
+        for traversal in traversals:
+            if not isinstance(traversal, dict):
+                continue
+            route_match = isinstance(route_name, str) and traversal.get("route") == route_name
+            finish_match = isinstance(exit_name, str) and traversal.get("finish") == exit_name
+            if (route_match or (not isinstance(route_name, str) and finish_match)) and isinstance(
+                traversal.get("from"), str
+            ):
+                entrance_name = traversal["from"]
+                break
+    entrance_seg = _segment(entrance_name)
 
     through_names = param_places.get("through")
     through_names = through_names if isinstance(through_names, list) else []
@@ -291,11 +304,7 @@ def _stop_callout(
     if isinstance(end, str) and end:
         if end in ("crossed_exit", "mission-done"):
             exit_step = next(
-                (
-                    s
-                    for s in steps
-                    if s.get("id", "").endswith("exit-reached") or s.get("verdict") == "PASS"
-                ),
+                (s for s in steps if s.get("id", "").endswith("exit-reached")),
                 None,
             )
             tone = "--pass" if not any(s.get("verdict") == "FAIL" for s in steps) else "--link"
@@ -489,14 +498,18 @@ def build_path_map(
         f'stroke="{_color("--border")}" stroke-width="1"/>'
     )
 
+    all_passed = bool(steps) and all(s.get("verdict") == "PASS" for s in steps)
+    if missed_items:
+        badge_entry = ("Missed #", _color("--fail"), "badge")
+    elif all_passed:
+        badge_entry = ("Exit pass", _color("--pass"), "badge")
+    else:
+        badge_entry = ("Unverified", _color("--inconclusive"), "badge")
+
     legend_y = 25
     legend_x = _WIDTH - 16
     legend_entries = [
-        (
-            "Missed #" if missed_items else "Exit pass",
-            _color("--fail" if missed_items else "--pass"),
-            "badge",
-        ),
+        badge_entry,
         ("2s tick", _color("--link"), "tick"),
         ("Path", _color("--link"), "line"),
         ("Limit", _color("--muted"), "dash"),
@@ -685,7 +698,6 @@ def build_path_map(
             last_label_xy = (sx, sy)
 
     # 8. Passing exit tick OR failing numbered markers + departure callout
-    all_passed = bool(steps) and all(s.get("verdict") == "PASS" for s in steps)
     if all_passed:
         exit_t = end_t
         if exit_step and isinstance(exit_step.get("details"), dict):

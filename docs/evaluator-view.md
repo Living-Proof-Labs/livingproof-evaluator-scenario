@@ -43,10 +43,11 @@ accompanying `path-map.svg` file and renders:
   `view.css`, and `view.js` with no external dependencies, no network access
   (`connect-src 'none'`), no `.svg` assets inside `view/`, and no `innerHTML` or
   inline HTML `style` attributes.
-- **Colour theme compatibility**: Both `path-map.svg` and `view.css` paint using the
-  reporter CSS custom properties (`--bg`, `--surface`, `--text`, `--muted`, `--border`,
-  `--link`, `--pass`, `--fail`, `--inconclusive`, and `--font`) with built-in hex
-  fallbacks so light and dark themes switch without rebuilding the SVG.
+- **Colour theme compatibility**: `path-map.svg` paints strictly with the nine
+  reporter colour variables (`--bg`, `--surface`, `--text`, `--muted`, `--border`,
+  `--link`, `--pass`, `--fail`, `--inconclusive`) and hex fallbacks so light and dark
+  themes switch without rebuilding the SVG; `view.css` adds `--font` with system-UI
+  fallbacks.
 - **Output naming**: Single-trial runs write `path-map.svg`; multi-trial runs write
   `<trial_id>-path-map.svg` beside each trial JSON and cite its SHA-256 digest in
   `inputs` under `"role": "evaluator-output"`. Ungraded early refusals and trials with
