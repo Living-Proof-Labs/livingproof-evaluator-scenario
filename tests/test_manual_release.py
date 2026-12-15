@@ -94,8 +94,9 @@ def test_docs_is_only_called_by_verify_never_on_its_own_push_or_run():
     assert jobs(DOCS) == ["build", "verify-pages-artifact"]
     assert "pages: write" not in DOCS
     assert "actions/deploy-pages@" not in DOCS
-    assert [p.name for p in WORKFLOWS.glob("*.yml") if "deploy-pages@" in p.read_text()] == [
-        "verify.yml"
+    assert sorted(p.name for p in WORKFLOWS.glob("*.yml") if "deploy-pages@" in p.read_text()) == [
+        "manual-previews.yml",
+        "verify.yml",
     ]
 
 
@@ -104,12 +105,13 @@ def test_manual_is_built_for_the_planned_version():
     assert mapping(version, "permissions") == {"contents": "read"}
     manual = job(VERIFY, "manual")
     assert scalar(manual, "uses") == "./.github/workflows/docs.yml"
-    assert needs(manual) == {"version"}
+    assert needs(manual) == {"version", "system-test"}
     assert mapping(manual, "with") == {
         "source-commit": "${{ needs.version.outputs.commit }}",
         "version": "${{ needs.version.outputs.semver-version }}",
         "plan-run": "${{ needs.version.outputs.run-id }}",
         "plan-attempt": "${{ needs.version.outputs.run-attempt }}",
+        "system-test-report": "${{ needs.system-test.result == 'success' && format('scenario-candidate-report-pass-{0}-{1}', github.run_id, github.run_attempt) || '' }}",
     }
 
 
@@ -121,12 +123,13 @@ def test_release_follows_verification_and_the_manual_follows_the_release():
     assert "github.ref_protected" in condition(release)
     assert mapping(release, "with") == {"draft-release": "true"}
     after = job(VERIFY, "manual-release")
-    assert needs(after) == {"release", "publish-release"}
+    assert needs(after) == {"release", "publish-release", "system-test"}
     assert mapping(after, "with") == {
         "source-commit": "${{ needs.release.outputs.commit }}",
         "version": "${{ needs.release.outputs.version }}",
         "plan-run": "${{ github.run_id }}",
         "plan-attempt": "${{ github.run_attempt }}",
+        "system-test-report": "${{ needs.system-test.result == 'success' && format('scenario-candidate-report-pass-{0}-{1}', github.run_id, github.run_attempt) || '' }}",
     }
 
 
@@ -180,6 +183,7 @@ def test_docs_build_installs_and_records_the_planned_version():
         "version",
         "plan-run",
         "plan-attempt",
+        "system-test-report",
     ]
     build_job = job(DOCS, "build")
     assert mapping(build_job, "env") == {
