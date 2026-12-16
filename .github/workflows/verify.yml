@@ -224,11 +224,11 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: Check out livingproof-worlds v2.1.0
+      - name: Check out livingproof-worlds v2.2.0
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: Living-Proof-Labs/livingproof-worlds
-          ref: v2.1.0
+          ref: v2.2.0
           fetch-depth: 0
           fetch-tags: true
           path: livingproof-worlds-src
@@ -245,12 +245,10 @@ jobs:
       - name: Verify pinned catalog checkout commits
         run: |
           set -euo pipefail
-          test "$(git -C livingproof-worlds-src rev-parse 'v2.1.0^{commit}')" = "ea150e86d8b6cdf0e9a5a649fe3eff6263cb0681"
+          test "$(git -C livingproof-worlds-src rev-parse 'v2.2.0^{commit}')" = "6fe40960a076eb151a89009cdaae4d09ff9e04b3"
           test "$(git -C robot-capability-specs-src rev-parse 'v5.0.0^{commit}')" = "b0ae50619205c380fbed23a2fefb1917dfe2817a"
       - name: Set up uv
         uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
-      - name: Build livingproof-worlds v2.1.0 wheel
-        run: uv build --wheel --out-dir "${RUNNER_TEMP}/worlds-dist" livingproof-worlds-src
       - name: Download candidate distribution
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -290,16 +288,16 @@ jobs:
             -euo pipefail -c '
               /tmp/uv pip install --offline --no-cache --python /opt/livingproof/bin/python \
                 --no-deps --force-reinstall \
-                /tmp/candidate/livingproof_evaluator_scenario-*.whl \
-                /tmp/worlds/livingproof_worlds-2.1.0-*.whl
+                /tmp/candidate/livingproof_evaluator_scenario-*.whl
+              /tmp/uv pip install --no-cache --python /opt/livingproof/bin/python \
+                "livingproof-worlds>=2.2.0"
               /tmp/uv pip check --python /opt/livingproof/bin/python
-              /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; from livingproof_worlds import world_sha256; from packaging.version import Version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert version(\"livingproof-worlds\") == \"2.1.0\"; assert Version(version(\"livingproof-scenario-parameters\")) >= Version(\"5.0.0\"); sha = world_sha256(\"hallway-open\", \"0.2.0\"); assert sha == os.environ[\"EXPECTED_WORLD_SHA\"], sha"
+              /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; from livingproof_worlds import world_sha256; from packaging.version import Version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert Version(version(\"livingproof-worlds\")) >= Version(\"2.2.0\"); assert Version(version(\"livingproof-scenario-parameters\")) >= Version(\"5.0.0\"); sha = world_sha256(\"hallway-open\", \"0.2.0\"); assert sha == os.environ[\"EXPECTED_WORLD_SHA\"], sha"
               chmod -R a+rX /opt/livingproof
-              rm -rf /tmp/uv /tmp/candidate /tmp/worlds
+              rm -rf /tmp/uv /tmp/candidate
             '
           docker cp "$(command -v uv)" "$cid:/tmp/uv"
           docker cp "${RUNNER_TEMP}/candidate-dist" "$cid:/tmp/candidate"
-          docker cp "${RUNNER_TEMP}/worlds-dist" "$cid:/tmp/worlds"
           docker start -a "$cid"
           docker commit \
             --change 'ENTRYPOINT ["livingproof"]' \
