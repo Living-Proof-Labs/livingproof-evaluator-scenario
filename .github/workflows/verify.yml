@@ -27,7 +27,7 @@ concurrency:
 jobs:
   package-candidate:
     needs: version
-    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && (needs.version.result == 'success' || needs.version.result == 'skipped') }}
+    if: ${{ !cancelled() && (needs.version.result == 'success' || needs.version.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -184,10 +184,9 @@ jobs:
     if: >-
       !cancelled() &&
       needs.version.result == 'success' &&
-      ((github.event_name == 'pull_request' && github.base_ref == 'main' &&
-        needs.system-test.result == 'success') ||
-       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
-        needs.system-test.result == 'skipped'))
+      needs.system-test.result == 'success' &&
+      ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'))
     permissions:
       contents: read
       actions: read
@@ -213,7 +212,7 @@ jobs:
   system-test-catalog-defaults:
     name: system-test (installed catalog defaults)
     needs: [package-candidate]
-    if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
+    if: ${{ !cancelled() && needs.package-candidate.result == 'success' && github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -644,7 +643,7 @@ jobs:
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "package-candidate", "system-test", "system-test-catalog-defaults"], "merge_group": ["version", "manual"]}'
+      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "system-test-catalog-defaults"], "merge_group": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |

@@ -26,8 +26,6 @@ OTHER = "b" * 40
 EXPECTED_SKIPS = {
     "push": ["manual", "version"],
     "workflow_dispatch": [
-        "package-candidate",
-        "system-test",
         "system-test-catalog-defaults",
         "verify",
     ],
@@ -155,29 +153,22 @@ def test_the_gate_skips_are_exactly_the_documented_ones():
         ("push", ["system-test-catalog-defaults"], False),
         (
             "workflow_dispatch",
-            ["verify", "package-candidate", "system-test", "system-test-catalog-defaults"],
+            ["verify", "system-test-catalog-defaults"],
             True,
         ),
         (
             "workflow_dispatch",
-            [
-                "verify",
-                "package-candidate",
-                "system-test",
-                "system-test-catalog-defaults",
-                "manual",
-            ],
+            ["verify", "system-test-catalog-defaults", "system-test"],
             False,
         ),
         (
             "workflow_dispatch",
-            [
-                "verify",
-                "package-candidate",
-                "system-test",
-                "system-test-catalog-defaults",
-                "version",
-            ],
+            ["verify", "system-test-catalog-defaults", "manual"],
+            False,
+        ),
+        (
+            "workflow_dispatch",
+            ["verify", "system-test-catalog-defaults", "version"],
             False,
         ),
     ],
@@ -327,18 +318,13 @@ def test_the_inlined_release_read_is_the_tested_script():
     assert textwrap.dedent(inlined.group(1)).strip() == script.strip()
 
 
-def test_manual_allows_skipped_system_test_on_workflow_dispatch_only():
+def test_manual_requires_system_test_on_workflow_dispatch_and_pull_request():
     manual = job(VERIFY, "manual")
     when = " ".join(re.search(r"^    if: >-\n((?:      .*\n)+)", manual, re.M).group(1).split())
     assert "!cancelled()" in when
-    assert (
-        "github.event_name == 'pull_request' && github.base_ref == 'main' && "
-        "needs.system-test.result == 'success'"
-    ) in when
-    assert (
-        "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && "
-        "needs.system-test.result == 'skipped'"
-    ) in when
+    assert "needs.system-test.result == 'success'" in when
+    assert "github.event_name != 'workflow_dispatch'" not in job(VERIFY, "package-candidate")
+    assert "github.event_name != 'workflow_dispatch'" in job(VERIFY, "system-test-catalog-defaults")
 
 
 @pytest.mark.parametrize(
