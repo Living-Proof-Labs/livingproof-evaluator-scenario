@@ -148,8 +148,13 @@ jobs:
           tar --dereference --hard-dereference -C artifacts/site -cf "$RUNNER_TEMP/artifact.tar" .
           cp "$RUNNER_TEMP/artifact.tar" "$RUNNER_TEMP/pr-preview.tar"
           digest=$(sha256sum "$RUNNER_TEMP/artifact.tar")
+          if [[ "$MANUAL_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            artifact_name="github-pages-v${MANUAL_VERSION}-${SOURCE_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          else
+            artifact_name="github-pages-${GITHUB_RUN_ATTEMPT}"
+          fi
           {
-            printf 'attempt=%s\nname=github-pages-%s\n' "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ATTEMPT"
+            printf 'attempt=%s\nname=%s\n' "$GITHUB_RUN_ATTEMPT" "$artifact_name"
             printf 'commit=%s\nversion=%s\nrun=%s\n' "$SOURCE_SHA" "$MANUAL_VERSION" "$GITHUB_RUN_ID"
             printf 'sha256=%s\n' "${digest%% *}"
           } >> "$GITHUB_OUTPUT"
@@ -158,7 +163,7 @@ jobs:
         with:
           name: ${{ steps.package.outputs.name }}
           path: ${{ runner.temp }}/artifact.tar
-          retention-days: 1
+          retention-days: 90
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ github.event_name == 'pull_request' }}
@@ -180,6 +185,7 @@ jobs:
           ARTIFACT_NAME: ${{ needs.build.outputs.pages-name }}
           ARTIFACT_DIGEST: ${{ needs.build.outputs.pages-digest }}
           PRODUCER_ATTEMPT: ${{ needs.build.outputs.pages-attempt }}
+          MANUAL_VERSION: ${{ inputs.version }}
           SOURCE_SHA: ${{ inputs.source-commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -192,10 +198,16 @@ jobs:
           attempt = os.environ['PRODUCER_ATTEMPT']
           source = os.environ['SOURCE_SHA']
           run_id = int(os.environ['GITHUB_RUN_ID'])
+          version = os.environ['MANUAL_VERSION']
+          expected_name = (
+              f"github-pages-v{version}-{source}-{os.environ['GITHUB_RUN_ID']}-{attempt}"
+              if re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', version)
+              else f'github-pages-{attempt}'
+          )
           if (not re.fullmatch(r'[1-9]\d*', artifact_id)
                   or not re.fullmatch(r'[1-9]\d*', attempt)
                   or int(attempt) > int(os.environ['GITHUB_RUN_ATTEMPT'])
-                  or name != f'github-pages-{attempt}'
+                  or name != expected_name
                   or not re.fullmatch(r'[0-9a-f]{64}', digest)
                   or not re.fullmatch(r'[0-9a-f]{40}', source)):
               raise SystemExit('Invalid Pages producer identity')

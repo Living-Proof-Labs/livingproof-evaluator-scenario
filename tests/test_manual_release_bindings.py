@@ -258,7 +258,7 @@ def test_the_pages_tar_is_sealed_with_the_identity_it_was_built_for(tmp_path):
     digest = hashlib.sha256((runner / "artifact.tar").read_bytes()).hexdigest()
     assert sealed == {
         "attempt": "1",
-        "name": "github-pages-1",
+        "name": f"github-pages-v1.7.1-{SHA}-42-1",
         "commit": SHA,
         "version": "1.7.1",
         "run": "42",

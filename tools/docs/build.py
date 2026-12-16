@@ -49,10 +49,16 @@ def manual_version(env, installed):
 
 def build_identity(version, sha, dirty, package_version, env):
     """The machine-readable build identity published as build.json."""
+    edition = (
+        "release"
+        if STABLE.fullmatch(version)
+        else ("development" if version == DEVELOPMENT else "preview")
+    )
     identity = {
         "source_commit": sha,
         "source_dirty": dirty,
         "version": version,
+        "edition": edition,
         "package_version": package_version,
     }
     if STABLE.fullmatch(version):
