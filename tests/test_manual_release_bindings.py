@@ -325,3 +325,122 @@ def test_the_inlined_release_read_is_the_tested_script():
     assert inlined
     script = (ROOT / "scripts/read-release.sh").read_text()
     assert textwrap.dedent(inlined.group(1)).strip() == script.strip()
+
+
+def test_manual_allows_skipped_system_test_on_workflow_dispatch_only():
+    manual = job(VERIFY, "manual")
+    when = " ".join(re.search(r"^    if: >-\n((?:      .*\n)+)", manual, re.M).group(1).split())
+    assert "!cancelled()" in when
+    assert (
+        "github.event_name == 'pull_request' && github.base_ref == 'main' && "
+        "needs.system-test.result == 'success'"
+    ) in when
+    assert (
+        "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && "
+        "needs.system-test.result == 'skipped'"
+    ) in when
+
+
+@pytest.mark.parametrize(
+    ("workflow_path", "job_name", "expected_artifact_name"),
+    [
+        (".github/workflows/verify.yml", "deploy", "github-pages-deploy-${{ github.run_attempt }}"),
+        (
+            ".github/workflows/manual-previews.yml",
+            "publish",
+            "github-pages-previews-${{ github.run_attempt }}",
+        ),
+    ],
+)
+def test_pages_deploy_uses_attempt_scoped_artifact_and_waits_for_rest_api(
+    workflow_path, job_name, expected_artifact_name
+):
+    block = job((ROOT / workflow_path).read_text(), job_name)
+    assemble = step(
+        block,
+        "Assemble open PR previews"
+        if job_name == "deploy"
+        else "Assemble the released manual and open PR previews",
+    )
+    assert f"artifact-name: {expected_artifact_name}" in assemble
+    wait = step(block, "Wait for Pages artifact in REST API")
+    assert f"ARTIFACT_NAME: {expected_artifact_name}" in wait
+    last = steps(block)[-1]
+    assert "uses: actions/deploy-pages@" in last
+    assert f"artifact_name: {expected_artifact_name}" in last
+
+
+@pytest.mark.parametrize(
+    ("workflow_path", "job_name", "artifact_name"),
+    [
+        (".github/workflows/verify.yml", "deploy", "github-pages-deploy-1"),
+        (".github/workflows/manual-previews.yml", "publish", "github-pages-previews-1"),
+    ],
+)
+def test_pages_artifact_wait_script_handles_lag_and_mismatches(
+    monkeypatch, workflow_path, job_name, artifact_name
+):
+    import io
+    import time
+    import urllib.error
+    import urllib.request
+
+    block = job((ROOT / workflow_path).read_text(), job_name)
+    wait = step(block, "Wait for Pages artifact in REST API")
+    script = re.search(r"python3 - <<'PY'\n(.*?)\n\s*PY", wait, flags=re.DOTALL).group(1)
+    script = textwrap.dedent(script)
+
+    responses = [
+        urllib.error.URLError("transient dns"),
+        {"total_count": 0, "artifacts": []},
+        {
+            "total_count": 1,
+            "artifacts": [{"id": 12345, "name": artifact_name, "expired": False}],
+        },
+    ]
+
+    class FakeResp:
+        def __init__(self, payload):
+            self._buf = io.BytesIO(json.dumps(payload).encode("utf-8"))
+
+        def read(self, *args):
+            return self._buf.read(*args)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(_req, timeout=15):
+        item = responses.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return FakeResp(item)
+
+    monkeypatch.setattr(time, "sleep", lambda _s: None)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setenv("ARTIFACT_ID", "12345")
+    monkeypatch.setenv("ARTIFACT_NAME", artifact_name)
+    monkeypatch.setenv("GITHUB_RUN_ID", "99")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "Living-Proof-Labs/livingproof-evaluator-scenario")
+    monkeypatch.setenv("GH_TOKEN", "tok")
+    exec(compile(script, "<wait>", "exec"), {})
+    assert responses == []
+
+    # Duplicate artifact fails instead of deploying ambiguously.
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda _req, timeout=15: FakeResp(
+            {
+                "total_count": 2,
+                "artifacts": [
+                    {"id": 12345, "name": artifact_name, "expired": False},
+                    {"id": 12346, "name": artifact_name, "expired": False},
+                ],
+            }
+        ),
+    )
+    with pytest.raises(SystemExit, match="Expected 1 Pages artifact"):
+        exec(compile(script, "<wait>", "exec"), {})
