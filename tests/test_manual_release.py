@@ -169,7 +169,7 @@ def test_deploy_is_after_the_published_release_of_the_manual_version():
     for binding in (
         'test "$RELEASE_TAG" = "v$MANUAL_VERSION"',
         'test "$SOURCE_SHA" = "$GITHUB_SHA"',
-        'test "$ARTIFACT_NAME" = "github-pages-$PRODUCER_ATTEMPT"',
+        'test "$ARTIFACT_NAME" = "github-pages-${RELEASE_TAG}-${SOURCE_SHA}-${GITHUB_RUN_ID}-${PRODUCER_ATTEMPT}"',
         ".draft == false and .prerelease == false",
         "refs/heads/main",
     ):
@@ -298,3 +298,36 @@ class TestPublishedIdentity:
         assert SHA in page
         assert SHA not in visible
         assert SHA[:12] not in visible
+
+    def test_edition_matches_version_channel(self):
+        assert build.build_identity("1.7.0", SHA, False, "1.7.0", {})["edition"] == "release"
+        assert (
+            build.build_identity("1.7.1-pr.74.9.1", SHA, False, "1.7.1-dev.3", {})["edition"]
+            == "preview"
+        )
+        assert (
+            build.build_identity("development", SHA, False, "1.7.1-dev.3", {})["edition"]
+            == "development"
+        )
+
+
+def test_pr_preview_and_release_bundle_contracts():
+    assert "name: pr-preview-site" in DOCS
+    assert "retention-days: 90" in DOCS
+    assert (
+        "github-pages-v${MANUAL_VERSION}-${SOURCE_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        in DOCS
+    )
+    assert "publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in VERIFY
+    assert "steps.assemble.outputs.published == 'true'" in VERIFY
+
+    previews_yml = (WORKFLOWS / "manual-previews.yml").read_text()
+    assert (
+        "resolve-latest-release@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in previews_yml
+    )
+    assert "publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in previews_yml
+    assert "preview-workflow: verify.yml" in previews_yml
+    assert "release-workflow: verify.yml" in previews_yml
+    assert "allow-missing-release-bundle: 'true'" in previews_yml
+    assert "upload-pages-artifact" not in previews_yml
+    assert "steps.assemble.outputs.published == 'true'" in previews_yml
