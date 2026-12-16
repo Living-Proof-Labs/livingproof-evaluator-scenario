@@ -13,6 +13,7 @@ import copy
 import hashlib
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -411,11 +412,19 @@ def test_a_recorded_scenario_with_a_world_is_graded_on_that_world(tmp_path):
     assert "wall-inner-first" in _steps(document)["corner-wall-contact"]["summary"]
 
 
-def test_a_recorded_scenario_is_never_graded_on_the_straight_route_by_default(tmp_path):
+def test_a_recorded_scenario_is_never_graded_on_the_straight_route_by_default(
+    tmp_path, monkeypatch
+):
     manifest = json.loads(_corner_run(tmp_path, None).read_text(encoding="utf-8"))
     assert scenario_identity(manifest) == ("walk-corner", "0.1.0")
-    with pytest.raises(EvaluationError, match="--specs-root is required"):
+    monkeypatch.setitem(sys.modules, "livingproof_worlds", None)
+    with pytest.raises(EvaluationError, match="--worlds-root is required"):
         catalog_inputs(manifest, None, None)
+    _, worlds = _catalog(tmp_path)
+    world, parameters = catalog_inputs(manifest, None, worlds)
+    assert world is not None
+    assert parameters is not None
+    assert parameters["scenario"] == {"id": "walk-corner", "revision": "0.1.0"}
 
 
 def test_a_recorded_world_digest_must_be_the_checkouts(tmp_path):

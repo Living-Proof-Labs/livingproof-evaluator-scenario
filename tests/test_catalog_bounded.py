@@ -12,6 +12,8 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -43,6 +45,19 @@ def _catalog(tmp_path: Path) -> tuple[Path, Path]:
     target.parent.mkdir(parents=True)
     shutil.copyfile(BOUNDED / "world.json", target)
     return specs, worlds
+
+
+def _install_bounded_world(monkeypatch, raw: bytes | None = None) -> None:
+    module = types.ModuleType("livingproof_worlds")
+    payload = (BOUNDED / "world.json").read_bytes() if raw is None else raw
+
+    def world_bytes(world_id: str, version: str) -> bytes:
+        if (world_id, version) != (WORLD["id"], WORLD["version"]):
+            raise LookupError(f"No world {world_id}@{version}")
+        return payload
+
+    module.world_bytes = world_bytes
+    monkeypatch.setitem(sys.modules, "livingproof_worlds", module)
 
 
 def _bounded(tmp_path: Path, name: str) -> Path:
@@ -81,6 +96,39 @@ def test_the_bounded_revision_reads_its_world_and_parameters_from_the_roots(tmp_
     assert parameters["scenario"] == {"id": SCENARIO, "revision": "0.2.0"}
 
 
+def test_the_bounded_revision_defaults_specs_to_installed_package(tmp_path):
+    _, worlds = _catalog(tmp_path)
+    recorded = json.loads(_bounded(tmp_path, "centre").read_text(encoding="utf-8"))
+    world, parameters = catalog_inputs(recorded, None, worlds)
+    assert world == json.loads((BOUNDED / "world.json").read_bytes())
+    assert parameters == json.loads((BOUNDED / "parameters.json").read_bytes())
+
+
+def test_the_bounded_revision_grades_with_no_roots_when_worlds_pkg_installed(tmp_path, monkeypatch):
+    _install_bounded_world(monkeypatch)
+    specs, worlds = _catalog(tmp_path)
+    explicit_doc, explicit_out = _grade(
+        _bounded(tmp_path / "explicit", "centre"), tmp_path / "explicit-out", *_roots(specs, worlds)
+    )
+    default_doc, default_out = _grade(
+        _bounded(tmp_path / "default", "centre"), tmp_path / "default-out"
+    )
+    assert (
+        _verdicts(default_doc)
+        == _verdicts(explicit_doc)
+        == {
+            EXIT: "PASS",
+            LATERAL: "PASS",
+            WALL: "PASS",
+            FALL: "PASS",
+        }
+    )
+    assert (
+        hashlib.sha256((default_out / "thresholds.json").read_bytes()).hexdigest()
+        == hashlib.sha256((explicit_out / "thresholds.json").read_bytes()).hexdigest()
+    )
+
+
 def test_a_bounded_trial_that_stays_clear_is_graded_on_the_bounded_world(tmp_path):
     specs, worlds = _catalog(tmp_path)
     document, _ = _grade(_bounded(tmp_path, "centre"), tmp_path, *_roots(specs, worlds))
@@ -101,16 +149,16 @@ def test_a_bounded_trial_that_touches_a_wall_fails_on_the_bounded_world(tmp_path
     assert document["descriptor"]["findings"] == []
 
 
-@pytest.mark.parametrize("missing", ["specs", "worlds", "both"])
-def test_a_bounded_run_without_both_roots_is_refused(tmp_path, missing):
-    specs, worlds = _catalog(tmp_path)
+@pytest.mark.parametrize("missing", ["worlds", "both"])
+def test_a_bounded_run_without_worlds_root_is_refused(tmp_path, monkeypatch, missing):
+    monkeypatch.setitem(sys.modules, "livingproof_worlds", None)
+    specs, _ = _catalog(tmp_path)
     recorded = json.loads(_bounded(tmp_path, "centre").read_text(encoding="utf-8"))
     given = {
-        "specs": (None, worlds),
         "worlds": (specs, None),
         "both": (None, None),
     }[missing]
-    with pytest.raises(EvaluationError):
+    with pytest.raises(EvaluationError, match="--worlds-root"):
         catalog_inputs(recorded, *given)
 
 

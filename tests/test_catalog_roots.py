@@ -18,6 +18,8 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -188,14 +190,77 @@ def test_the_plan_names_the_scenario_before_the_lock(tmp_path) -> None:
     assert catalog_inputs(manifest, specs, worlds) == (None, None)
 
 
-def test_a_world_graded_run_without_both_roots_is_refused(tmp_path) -> None:
+def _install_worlds(monkeypatch, worlds_map: dict[tuple[str, str], bytes]) -> None:
+    """Register a stub ``livingproof_worlds`` package matching livingproof-worlds' API."""
+    module = types.ModuleType("livingproof_worlds")
+
+    class UnknownWorldError(LookupError):
+        pass
+
+    def world_bytes(world_id: str, version: str) -> bytes:
+        try:
+            return worlds_map[(world_id, version)]
+        except KeyError as exc:
+            raise UnknownWorldError(f"No world {world_id}@{version}") from exc
+
+    module.UnknownWorldError = UnknownWorldError
+    module.world_bytes = world_bytes
+    monkeypatch.setitem(sys.modules, "livingproof_worlds", module)
+
+
+def test_specs_root_defaults_to_installed_package_and_worlds_root_required_without_pkg(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "livingproof_worlds", None)
     specs, worlds = _catalog(tmp_path)
-    with pytest.raises(EvaluationError, match="--specs-root"):
-        catalog_inputs(_manifest(), None, worlds)
+    world, parameters = catalog_inputs(_manifest(), None, worlds)
+    assert world == json.loads(WORLD_BYTES)
+    assert parameters["scenario"] == {"id": "walk-corner", "revision": "0.1.0"}
+    assert parameters["limits"] == json.loads(PARAMETERS_BYTES)["limits"]
     with pytest.raises(EvaluationError, match="--worlds-root"):
         catalog_inputs(_manifest(), specs, None)
-    with pytest.raises(EvaluationError, match="walk-corner"):
+    with pytest.raises(EvaluationError, match="walk-corner.*--worlds-root"):
         catalog_inputs(_manifest(), None, None)
+
+
+def test_both_roots_default_to_installed_packages_when_worlds_pkg_is_installed(
+    monkeypatch,
+) -> None:
+    _install_worlds(monkeypatch, {(CORNER_WORLD, "0.1.0"): WORLD_BYTES})
+    world, parameters = catalog_inputs(_manifest(), None, None)
+    assert world == json.loads(WORLD_BYTES)
+    assert parameters["scenario"] == {"id": "walk-corner", "revision": "0.1.0"}
+
+
+def test_explicit_roots_win_over_installed_packages(tmp_path, monkeypatch) -> None:
+    _install_worlds(monkeypatch, {(CORNER_WORLD, "0.1.0"): b"not-the-locked-world"})
+    changed = json.loads(PARAMETERS_BYTES)
+    changed["parameters"]["command_speed"]["value"] = 0.25
+    specs, worlds = _catalog(tmp_path, parameters=json.dumps(changed).encode())
+    world, parameters = catalog_inputs(_manifest(), specs, worlds)
+    assert world == json.loads(WORLD_BYTES)
+    assert parameters["parameters"]["command_speed"]["value"] == 0.25
+
+
+def test_installed_catalog_refusals(monkeypatch) -> None:
+    _install_worlds(monkeypatch, {(CORNER_WORLD, "0.1.0"): WORLD_BYTES + b" "})
+    with pytest.raises(EvaluationError, match="sha256"):
+        catalog_inputs(_manifest(), None, None)
+
+    _install_worlds(monkeypatch, {})
+    with pytest.raises(EvaluationError, match=r"livingproof-worlds.*--worlds-root"):
+        catalog_inputs(_manifest(), None, None)
+
+    _install_worlds(monkeypatch, {(CORNER_WORLD, "0.1.0"): WORLD_BYTES})
+    wrong_rev = _manifest()
+    wrong_rev["plan"]["scenario"] = "walk-corner@9.9.9"
+    with pytest.raises(EvaluationError, match=r"walk-corner@0\.1\.0.*walk-corner@9\.9\.9"):
+        catalog_inputs(wrong_rev, None, None)
+
+    missing_scenario = _manifest()
+    missing_scenario["plan"]["scenario"] = "no-such-scenario@0.1.0"
+    with pytest.raises(EvaluationError, match="--specs-root"):
+        catalog_inputs(missing_scenario, None, None)
 
 
 def test_a_root_that_is_not_a_directory_is_refused(tmp_path) -> None:
@@ -388,17 +453,45 @@ def test_trial_frozen_scenario_equals_the_library_call_the_command_made_before(t
     [
         ([], "walk-corner"),
         (["--specs-root", "SPECS"], "--worlds-root"),
-        (["--worlds-root", "WORLDS"], "--specs-root"),
     ],
 )
-def test_trial_walk_corner_without_both_roots_exits_1_and_writes_nothing(
-    tmp_path, capsys, extra, message
+def test_trial_walk_corner_without_worlds_exits_1_and_writes_nothing(
+    tmp_path, capsys, monkeypatch, extra, message
 ) -> None:
-    specs, worlds = _catalog(tmp_path)
-    extra = [str(specs) if a == "SPECS" else str(worlds) if a == "WORLDS" else a for a in extra]
+    monkeypatch.setitem(sys.modules, "livingproof_worlds", None)
+    specs, _ = _catalog(tmp_path)
+    extra = [str(specs) if a == "SPECS" else a for a in extra]
     assert _trial(tmp_path, CORNER_MANIFEST, "out", *extra) == 1
-    assert message in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert message in err
+    assert "--worlds-root" in err
     assert not (tmp_path / "out").exists()
+
+
+def test_trial_walk_corner_defaults_catalogs_to_installed_packages(tmp_path, monkeypatch) -> None:
+    _, worlds = _catalog(tmp_path)
+    _, installed_parameters = catalog_inputs(_manifest(), None, worlds)
+    specs, worlds = _catalog(
+        tmp_path / "same", parameters=json.dumps(installed_parameters).encode()
+    )
+    assert (
+        _trial(
+            tmp_path,
+            CORNER_MANIFEST,
+            "explicit",
+            "--specs-root",
+            str(specs),
+            "--worlds-root",
+            str(worlds),
+        )
+        == 0
+    )
+    assert _trial(tmp_path, CORNER_MANIFEST, "worlds-only", "--worlds-root", str(worlds)) == 0
+    assert _digests(tmp_path / "worlds-only") == _digests(tmp_path / "explicit")
+
+    _install_worlds(monkeypatch, {(CORNER_WORLD, "0.1.0"): WORLD_BYTES})
+    assert _trial(tmp_path, CORNER_MANIFEST, "installed") == 0
+    assert _digests(tmp_path / "installed") == _digests(tmp_path / "explicit")
 
 
 def test_trial_a_digest_mismatch_exits_1_and_writes_nothing(tmp_path, capsys) -> None:
@@ -505,14 +598,46 @@ def test_media_world_flag_alone_is_what_the_command_did_before(tmp_path) -> None
     assert len(_digests(tmp_path / "legacy")) == 5
 
 
-def test_media_walk_corner_without_both_roots_exits_1_and_writes_nothing(tmp_path, capsys) -> None:
+def test_media_walk_corner_without_worlds_exits_1_and_writes_nothing(
+    tmp_path, capsys, monkeypatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "livingproof_worlds", None)
     manifest, directory = _corner_run(tmp_path)
-    specs, worlds = _catalog(tmp_path)
-    assert _media(manifest, directory, tmp_path / "a", "--specs-root", str(specs)) == 1
+    specs, _ = _catalog(tmp_path)
+    assert _media(manifest, directory, tmp_path / "a") == 1
     assert "--worlds-root" in capsys.readouterr().err
-    assert _media(manifest, directory, tmp_path / "b", "--worlds-root", str(worlds)) == 1
-    assert "--specs-root" in capsys.readouterr().err
+    assert _media(manifest, directory, tmp_path / "b", "--specs-root", str(specs)) == 1
+    assert "--worlds-root" in capsys.readouterr().err
     assert not (tmp_path / "a").exists() and not (tmp_path / "b").exists()
+
+
+def test_media_walk_corner_defaults_catalogs_to_installed_packages(
+    tmp_path, capsys, monkeypatch
+) -> None:
+    manifest, directory = _corner_run(tmp_path)
+    _, worlds = _catalog(tmp_path)
+    _, installed_parameters = catalog_inputs(_manifest(), None, worlds)
+    specs, worlds = _catalog(
+        tmp_path / "same", parameters=json.dumps(installed_parameters).encode()
+    )
+    assert (
+        _media(
+            manifest,
+            directory,
+            tmp_path / "explicit",
+            "--specs-root",
+            str(specs),
+            "--worlds-root",
+            str(worlds),
+        )
+        == 0
+    ), capsys.readouterr().err
+    assert _media(manifest, directory, tmp_path / "worlds-only", "--worlds-root", str(worlds)) == 0
+    assert _digests(tmp_path / "worlds-only") == _digests(tmp_path / "explicit")
+
+    _install_worlds(monkeypatch, {(CORNER_WORLD, "0.1.0"): WORLD_BYTES})
+    assert _media(manifest, directory, tmp_path / "installed") == 0
+    assert _digests(tmp_path / "installed") == _digests(tmp_path / "explicit")
 
 
 def test_media_a_digest_mismatch_exits_1_and_writes_nothing(tmp_path, capsys) -> None:
@@ -553,12 +678,11 @@ def test_media_frozen_scenario_has_no_world_to_read_from_the_roots(tmp_path, cap
 @pytest.mark.parametrize(
     "extra",
     [
-        [],
         ["--world", "W", "--worlds-root", "S"],
         ["--world", "W", "--specs-root", "S"],
     ],
 )
-def test_media_world_xor_the_roots_is_a_usage_error(tmp_path, capsys, extra) -> None:
+def test_media_world_xor_the_roots_is_a_usage_error(tmp_path, extra) -> None:
     manifest, directory = _corner_run(tmp_path)
     specs, _ = _catalog(tmp_path)
     extra = [

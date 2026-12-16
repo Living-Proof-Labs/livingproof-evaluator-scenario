@@ -9,15 +9,20 @@ carries --world, and that the declared commands run end to end with and without 
 
 from __future__ import annotations
 
+import importlib.util
 import itertools
 import json
+import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from test_catalog_roots import CORNER_MANIFEST, _catalog, _corner_run
+from test_catalog_roots import CORNER_MANIFEST, CORNER_WORLD, WORLD_BYTES, _catalog, _corner_run
 from test_implementation_descriptor import (
     LIMITS,
+    ROOT,
     _assert_results,
     _command,
     _descriptor,
@@ -120,25 +125,70 @@ def test_the_declared_trial_command_with_both_roots_grades_walk_corner(tmp_path:
     _assert_results(out)
 
 
-@pytest.mark.parametrize("given", [("specs_root",), ("worlds_root",)], ids=_ids)
-def test_the_declared_media_command_with_one_root_refuses_walk_corner(
+def test_the_declared_media_command_with_worlds_root_grades_walk_corner(tmp_path: Path) -> None:
+    proc, out = _corner_media(tmp_path, ("worlds_root",))
+    assert proc.returncode == 0, proc.stderr
+    assert _descriptor()["exit_codes"]["0"] == "result"
+    _assert_results(out)
+
+
+@pytest.mark.parametrize("given", [("specs_root",), ()], ids=_ids)
+def test_the_declared_media_command_without_worlds_root_uses_installed_or_refuses(
     tmp_path: Path, given
 ) -> None:
     proc, out = _corner_media(tmp_path, given)
-    assert proc.returncode == 1, proc.stderr
-    assert _descriptor()["exit_codes"]["1"] == "refused"
-    assert not (out.exists() and any(out.rglob("*.json")))
+    if importlib.util.find_spec("livingproof_worlds") is None:
+        assert proc.returncode == 1, proc.stderr
+        assert "--worlds-root" in proc.stderr
+        assert _descriptor()["exit_codes"]["1"] == "refused"
+        assert not (out.exists() and any(out.rglob("*.json")))
+    else:
+        assert proc.returncode == 0, proc.stderr
+        assert _descriptor()["exit_codes"]["0"] == "result"
+        _assert_results(out)
 
 
-def test_the_declared_media_command_with_no_roots_is_a_usage_error(tmp_path: Path) -> None:
-    # A consumer runs the media command only with a world document, and with --world gone
-    # from the descriptor that is the world inside {worlds_root}. Run without any root, the
-    # CLI stops at argparse (exit 2), which the descriptor does not map, so it is a failure.
-    proc, out = _corner_media(tmp_path, ())
-    assert proc.returncode == 2, proc.stderr
-    assert "give --worlds-root and --specs-root, or --world" in proc.stderr
-    assert "2" not in _descriptor()["exit_codes"]
-    assert not (out.exists() and any(out.rglob("*.json")))
+def test_the_declared_media_command_with_no_roots_grades_with_installed_worlds(
+    tmp_path: Path,
+) -> None:
+    pkg_root = tmp_path / "pkg"
+    pkg_dir = pkg_root / "livingproof_worlds"
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "__init__.py").write_text(
+        "class UnknownWorldError(LookupError):\n"
+        "    pass\n\n"
+        f"_WORLD = {WORLD_BYTES!r}\n\n"
+        "def world_bytes(world_id: str, version: str) -> bytes:\n"
+        f"    if (world_id, version) == ({CORNER_WORLD!r}, '0.1.0'):\n"
+        "        return _WORLD\n"
+        "    raise UnknownWorldError(f'{world_id}@{version}')\n",
+        encoding="utf-8",
+    )
+    manifest, media_dir = _corner_run(tmp_path)
+    out = tmp_path / "out"
+    descriptor = _descriptor()
+    values = {
+        "evidence_manifest": str(manifest),
+        "media_dir": str(media_dir),
+        "result_dir": str(out),
+        "identity": IDENTITY,
+    }
+    argv = _expand(descriptor["media"]["arguments"], values)
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = f"{pkg_root}{os.pathsep}{existing}" if existing else str(pkg_root)
+    proc = subprocess.run(
+        [sys.executable, "-m", descriptor["media"]["module"], *argv],
+        cwd=ROOT,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert descriptor["exit_codes"]["0"] == "result"
+    _assert_results(out)
 
 
 def _corner_media(tmp_path: Path, given: tuple[str, ...]):

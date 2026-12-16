@@ -63,8 +63,9 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help=(
             "A robot-capability-specs checkout (the directory that holds specs/). A scenario "
-            "graded on its world, such as walk-corner, reads its parameters.json from it. "
-            "The frozen straight-route scenario ignores it"
+            "graded on its world, such as walk-corner, reads its parameters.json from it; "
+            "when omitted, parameters are read from the installed livingproof-scenario-parameters "
+            "package. The frozen straight-route scenario ignores it"
         ),
     )
     parser.add_argument(
@@ -73,7 +74,8 @@ def main(argv: list[str] | None = None) -> int:
         help=(
             "A livingproof-worlds checkout (the directory that holds worlds/). A scenario "
             "graded on its world reads its world.json from it, and the file's sha256 must "
-            "match the manifest's lock. The frozen straight-route scenario ignores it"
+            "match the manifest's lock; when omitted, worlds are read from the installed "
+            "livingproof-worlds package when available. The frozen straight-route scenario ignores it"
         ),
     )
     parser.add_argument("--started-at", help="UTC timestamp, default the current minute")
