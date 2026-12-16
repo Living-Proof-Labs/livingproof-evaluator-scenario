@@ -172,6 +172,7 @@ def test_a_bounded_run_on_a_world_that_is_not_the_checkouts_is_refused(tmp_path)
 
 def test_pyproject_requires_scenario_parameters_with_bundled_bounded_catalog():
     import tomllib
+
     from packaging.requirements import Requirement
     from packaging.version import Version
 

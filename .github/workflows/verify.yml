@@ -213,6 +213,9 @@ jobs:
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: read
       actions: read
@@ -289,6 +292,7 @@ jobs:
                 --no-deps --force-reinstall \
                 /tmp/candidate/livingproof_evaluator_scenario-*.whl \
                 /tmp/worlds/livingproof_worlds-2.1.0-*.whl
+              /tmp/uv pip check --python /opt/livingproof/bin/python
               /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; from livingproof_worlds import world_sha256; from packaging.version import Version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert version(\"livingproof-worlds\") == \"2.1.0\"; assert Version(version(\"livingproof-scenario-parameters\")) >= Version(\"5.0.0\"); sha = world_sha256(\"hallway-open\", \"0.2.0\"); assert sha == os.environ[\"EXPECTED_WORLD_SHA\"], sha"
               chmod -R a+rX /opt/livingproof
               rm -rf /tmp/uv /tmp/candidate /tmp/worlds
@@ -320,6 +324,7 @@ jobs:
             "$inputs/explicit-specs/specs/scenarios/walk-hallway" \
             "$inputs/explicit-worlds/worlds/hallway-open/0.2.0" \
             "$inputs/override-specs/specs/scenarios/walk-hallway" \
+            "$inputs/override-worlds/worlds/hallway-open/0.2.0" \
             "$inputs/bad-rev-specs/specs/scenarios/walk-hallway" \
             "$inputs/bad-hash-worlds/worlds/hallway-open/0.2.0"
           cp livingproof-worlds-src/worlds/hallway-open/0.2.0/world.json "$inputs/hallway-open.json"
@@ -341,23 +346,30 @@ jobs:
               json.dumps(override, indent=2) + "\n", encoding="utf-8"
           )
 
+          world_raw = (inputs / "hallway-open.json").read_bytes()
+          world_doc = json.loads(world_raw.decode("utf-8"))
+          override_world = json.loads(json.dumps(world_doc))
+          override_world["title"] = "Open hallway (explicit override)"
+          override_world_bytes = (json.dumps(override_world, indent=2) + "\n").encode("utf-8")
+          (inputs / "override-world.json").write_bytes(override_world_bytes)
+          (inputs / "override-worlds/worlds/hallway-open/0.2.0/world.json").write_bytes(override_world_bytes)
+
           bad_rev = json.loads(json.dumps(params))
           bad_rev["scenario"]["revision"] = "9.9.9"
           (inputs / "bad-rev-specs/specs/scenarios/walk-hallway/parameters.json").write_text(
               json.dumps(bad_rev, indent=2) + "\n", encoding="utf-8"
           )
 
-          world_raw = (inputs / "hallway-open.json").read_bytes()
           (inputs / "bad-hash-worlds/worlds/hallway-open/0.2.0/world.json").write_bytes(world_raw + b" ")
 
-          def write_cfg(name: str, **trial_extras) -> None:
+          def write_cfg(name: str, world_document: str = "hallway-open.json", **trial_extras) -> None:
               trial = {
                   "name": "hallway-walk",
                   "scenario": "walk-hallway@0.2.0",
                   "configuration": "playground",
                   "duration_s": 1.0,
                   "world": {
-                      "document": "hallway-open.json",
+                      "document": world_document,
                       "id": "hallway-open",
                       "version": "0.2.0",
                   },
@@ -380,7 +392,12 @@ jobs:
 
           write_cfg("no-roots-config.json")
           write_cfg("explicit-roots-config.json", specs_root="explicit-specs", worlds_root="explicit-worlds")
-          write_cfg("override-specs-config.json", specs_root="override-specs", worlds_root="explicit-worlds")
+          write_cfg(
+              "override-roots-config.json",
+              world_document="override-world.json",
+              specs_root="override-specs",
+              worlds_root="override-worlds",
+          )
           write_cfg("bad-specs-override-config.json", specs_root="bad-rev-specs")
           write_cfg("bad-worlds-override-config.json", worlds_root="bad-hash-worlds")
           PY
@@ -403,12 +420,12 @@ jobs:
           robot: unitree-g1
           sim: mujoco
           media: "false"
-      - name: Run verify-action with overriding explicit specs_root
-        id: verify_override_specs
+      - name: Run verify-action with overriding explicit specs_root and worlds_root
+        id: verify_override_roots
         uses: Living-Proof-Labs/verify-action@fe40ac39bf38c1ab60ef175bed74a685cbc557b9 # v1.7.1
         with:
-          config: ${{ steps.stage.outputs.inputs }}/override-specs-config.json
-          output: ${{ runner.temp }}/catalog-defaults-override-specs
+          config: ${{ steps.stage.outputs.inputs }}/override-roots-config.json
+          output: ${{ runner.temp }}/catalog-defaults-override-roots
           robot: unitree-g1
           sim: mujoco
           media: "false"
@@ -418,7 +435,7 @@ jobs:
           INPUTS: ${{ steps.stage.outputs.inputs }}
           NO_ROOTS_RUN_JSON: ${{ steps.verify_no_roots.outputs.run_json }}
           EXPLICIT_RUN_JSON: ${{ steps.verify_explicit_roots.outputs.run_json }}
-          OVERRIDE_RUN_JSON: ${{ steps.verify_override_specs.outputs.run_json }}
+          OVERRIDE_RUN_JSON: ${{ steps.verify_override_roots.outputs.run_json }}
         run: |
           set -euo pipefail
           for run_json in "$NO_ROOTS_RUN_JSON" "$EXPLICIT_RUN_JSON" "$OVERRIDE_RUN_JSON"; do
@@ -470,6 +487,8 @@ jobs:
 
           inputs = Path(os.environ["INPUTS"])
           expected_world_sha = hashlib.sha256((inputs / "hallway-open.json").read_bytes()).hexdigest()
+          override_world_sha = hashlib.sha256((inputs / "override-world.json").read_bytes()).hexdigest()
+          assert expected_world_sha != override_world_sha
           installed_params = json.loads(
               (inputs / "explicit-specs/specs/scenarios/walk-hallway/parameters.json").read_text(encoding="utf-8")
           )
@@ -480,7 +499,7 @@ jobs:
           override_params_sha = hashlib.sha256(canonical_json(override_params)).hexdigest()
           assert installed_params_sha != override_params_sha
 
-          def load_bundle(run_json_path: str):
+          def load_bundle(run_json_path: str, world_sha: str):
               run_path = Path(run_json_path)
               run_dir = run_path.parent
               doc = json.loads(run_path.read_text(encoding="utf-8"))
@@ -489,7 +508,7 @@ jobs:
               assert doc["world"] == {
                   "id": "hallway-open",
                   "version": "0.2.0",
-                  "sha256": expected_world_sha,
+                  "sha256": world_sha,
               }, doc["world"]
               assert [e["id"] for e in doc["evaluators"]] == ["livingproof-scenario"], doc["evaluators"]
               eval_result_art = next(
@@ -511,9 +530,15 @@ jobs:
               assert "<svg" in svg_text
               return doc, eval_doc, thresholds_bytes, thresholds_doc
 
-          no_run, no_eval, no_thr_bytes, no_thr_doc = load_bundle(os.environ["NO_ROOTS_RUN_JSON"])
-          ex_run, ex_eval, ex_thr_bytes, _ = load_bundle(os.environ["EXPLICIT_RUN_JSON"])
-          _, _, ov_thr_bytes, ov_thr_doc = load_bundle(os.environ["OVERRIDE_RUN_JSON"])
+          no_run, no_eval, no_thr_bytes, no_thr_doc = load_bundle(
+              os.environ["NO_ROOTS_RUN_JSON"], expected_world_sha
+          )
+          ex_run, ex_eval, ex_thr_bytes, _ = load_bundle(
+              os.environ["EXPLICIT_RUN_JSON"], expected_world_sha
+          )
+          ov_run, _, ov_thr_bytes, ov_thr_doc = load_bundle(
+              os.environ["OVERRIDE_RUN_JSON"], override_world_sha
+          )
 
           assert no_run["evaluators"][0]["verdict"] == ex_run["evaluators"][0]["verdict"]
           assert [(s["id"], s["verdict"]) for s in no_eval["scenario"]["steps"]] == [
@@ -524,6 +549,7 @@ jobs:
           assert no_thr_doc["parameters"]["sha256"] == installed_params_sha
           assert ov_thr_doc["parameters"]["sha256"] == override_params_sha
           assert ov_thr_bytes != no_thr_bytes
+          assert ov_run["world"]["sha256"] == override_world_sha != expected_world_sha
 
           cli_no_dir = Path(os.environ["CLI_NO_ROOTS"])
           cli_ex_dir = Path(os.environ["CLI_EXPLICIT"])
@@ -602,6 +628,8 @@ jobs:
               if a["role"] == "evaluator-output" and a["producer"] == "livingproof-scenario" and a["path"].endswith("path-map.svg")
           )
           assert (report_dir / "runs" / run_id / svg_art["path"]).is_file()
+          assert (report_dir / "evaluators" / "livingproof-scenario" / "view" / "index.html").is_file()
+          assert (report_dir / "evaluators" / "views.json").is_file()
           PY
   verification-gate:
     name: Repository verification gate
