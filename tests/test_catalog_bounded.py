@@ -168,3 +168,18 @@ def test_a_bounded_run_on_a_world_that_is_not_the_checkouts_is_refused(tmp_path)
     _rewrite(manifest, lambda m: m["world"].update(sha256="0" * 64))
     with pytest.raises(EvaluationError):
         catalog_inputs(json.loads(manifest.read_text(encoding="utf-8")), specs, worlds)
+
+
+def test_pyproject_requires_scenario_parameters_with_bundled_bounded_catalog():
+    import tomllib
+
+    from packaging.requirements import Requirement
+    from packaging.version import Version
+
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    deps = {
+        Requirement(item).name: Requirement(item) for item in pyproject["project"]["dependencies"]
+    }
+    req = deps["livingproof-scenario-parameters"]
+    assert not req.specifier.contains(Version("4.1.0"))
+    assert req.specifier.contains(Version("5.0.0"))
