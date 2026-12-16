@@ -33,7 +33,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.0.20-development@sha256:f540fa9407182f991c3d512c5800f05e754be70d49ecf151846d5a3d306bc865
+      image: ghcr.io/living-proof-labs/livingproof:17.0.21-development@sha256:07b7edf7d32ec595058a1e9d1f031fb6079d30ff540b9fa966170fb91fac1c18
       options: --user root
     defaults:
       run:
@@ -273,7 +273,7 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.0.20-development@sha256:f540fa9407182f991c3d512c5800f05e754be70d49ecf151846d5a3d306bc865
+      image: ghcr.io/living-proof-labs/livingproof:17.0.21-development@sha256:07b7edf7d32ec595058a1e9d1f031fb6079d30ff540b9fa966170fb91fac1c18
       options: --user root
     defaults:
       run:
