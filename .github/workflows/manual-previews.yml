@@ -77,11 +77,13 @@ jobs:
                   with urllib.request.urlopen(request, timeout=15) as response:
                       result = json.load(response)
               except urllib.error.HTTPError as exc:
-                  if exc.code in {404, 429, 500, 502, 503, 504}:
+                  if exc.code in {403, 404, 429, 500, 502, 503, 504}:
                       continue
                   raise
+              except (urllib.error.URLError, TimeoutError):
+                  continue
               artifacts = result.get('artifacts') or []
-              if result.get('total_count') == 0 and not artifacts:
+              if not artifacts:
                   continue
               matching = [a for a in artifacts if a.get('name') == name]
               if len(matching) != 1 or result.get('total_count') != 1:
