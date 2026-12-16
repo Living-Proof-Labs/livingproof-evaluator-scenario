@@ -376,7 +376,9 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help=(
             "A robot-capability-specs checkout (the directory that holds specs/). The scenario's "
-            "parameters.json is read from it, for the scenario the manifest's lock names"
+            "parameters.json is read from it for the scenario the manifest's lock names; when "
+            "omitted, parameters are read from the installed livingproof-scenario-parameters "
+            "package"
         ),
     )
     parser.add_argument(
@@ -384,7 +386,8 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help=(
             "A livingproof-worlds checkout (the directory that holds worlds/). The world the "
-            "manifest's lock names is read from it, and its sha256 must match the lock's"
+            "manifest's lock names is read from it, and its sha256 must match the lock's; when "
+            "omitted, worlds are read from the installed livingproof-worlds package when available"
         ),
     )
     parser.add_argument("--identity", required=True, help="the evaluator's commit or image digest")
@@ -393,8 +396,6 @@ def main(argv: list[str] | None = None) -> int:
     rooted = args.specs_root is not None or args.worlds_root is not None
     if args.world is not None and rooted:
         parser.error("--world cannot be combined with --specs-root or --worlds-root")
-    if args.world is None and not rooted:
-        parser.error("give --worlds-root and --specs-root, or --world")
     try:
         parameters = None
         if args.world is not None:

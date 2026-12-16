@@ -136,7 +136,7 @@ uv run --locked python -m livingproof_evaluator_scenario \
 
 ## Grading a run's media
 
-`python -m livingproof_evaluator_scenario.media MANIFEST MEDIA OUT --specs-root SPECS --worlds-root WORLDS --identity ID` reads
+`python -m livingproof_evaluator_scenario.media MANIFEST MEDIA OUT [--specs-root SPECS] [--worlds-root WORLDS] --identity ID` reads
 each trial's MCAP through its merged observation binding (`media.json` 2.1.0 lists both files) and
 writes one result per trial, with `media/thresholds.json`.
 
@@ -153,12 +153,17 @@ writes one result per trial, with `media/thresholds.json`.
 
 A scenario graded on its world, such as walk-corner, needs its parameter file and its world file. The
 run manifest's lock names them (the scenario `id@revision`, and the world's id, version and sha256)
-but does not hold them. Both commands take the two checkouts:
+but does not hold them. Both commands accept the two checkouts, and fall back to installed catalog
+packages when a root is omitted:
 
 - `--specs-root`: a robot-capability-specs checkout, the directory that holds `specs/`. The command
-  reads `specs/scenarios/<id>/parameters.json` for the scenario the lock names.
+  reads `specs/scenarios/<id>/parameters.json` for the scenario the lock names. When omitted, it
+  reads the parameter file from the installed `livingproof-scenario-parameters` package. An explicit
+  `--specs-root` always wins.
 - `--worlds-root`: a livingproof-worlds checkout, the directory that holds `worlds/`. The command
-  reads `worlds/<id>/<version>/world.json`, and the file's sha256 must equal the lock's.
+  reads `worlds/<id>/<version>/world.json`, and the file's sha256 must equal the lock's. When
+  omitted, it reads from the installed `livingproof-worlds` package when installed (otherwise
+  `--worlds-root` is required). An explicit `--worlds-root` always wins.
 
 One function, `livingproof_evaluator_scenario.catalog.catalog_inputs`, reads the lock. It is the same
 lookup capability-verifier's `grading_inputs` makes, so the results match what capability-verifier's
@@ -168,12 +173,15 @@ own wrappers write for the same inputs.
 - walk-hallway@0.1.0, and evidence that names no scenario, has no world. The roots are ignored, the
   vendored hallway parameters apply, and the results are byte-identical to a run without roots.
 - walk-hallway@0.2.0 and later revisions are on the bounded hallway-open world (0.2.0), so they are
-  graded like any other scenario: both roots are needed.
-- Any other scenario needs both roots. A missing root, a root that is not a directory, a missing file,
+  graded like any other scenario.
+- Any other scenario needs its parameter file and world file (from the explicit roots or the
+  installed packages). A missing root, a root that is not a directory, a missing file or package,
   a parameter file for another scenario, a lock with no world sha256, or a sha256 that differs from the
   lock's prints `ERROR` and exits 1. Nothing is written.
 - On the media command, `--world WORLD` (a world file) still works for a run with no catalog. It
-  cannot be combined with the roots, and one of the two forms is required (otherwise exit 2).
+  cannot be combined with `--specs-root` or `--worlds-root` (otherwise exit 2). When `--world` is
+  omitted, the command uses the explicit roots or installed catalogs, and exits 1 when a required
+  world document or `livingproof-worlds` package is unavailable.
 
 ## Implementation descriptor
 

@@ -1,26 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The world and parameters a world-graded scenario is graded with, read from catalog checkouts.
+"""The world and parameters a world-graded scenario is graded with.
 
 The run manifest's lock names the scenario (``walk-corner@0.1.0``) and the world (id, version and
-sha256). The files are not in the manifest. They live in two checkouts a caller supplies:
+sha256). The files are not in the manifest. A caller may supply either or both checkouts:
 
 * ``--specs-root``: a robot-capability-specs checkout, holding
   ``specs/scenarios/<id>/parameters.json``;
 * ``--worlds-root``: a livingproof-worlds checkout, holding ``worlds/<id>/<version>/world.json``.
 
+When ``--specs-root`` is omitted, parameters are read from the installed
+``livingproof-scenario-parameters`` package. When ``--worlds-root`` is omitted, worlds are read
+from the installed ``livingproof-worlds`` package when installed (otherwise ``--worlds-root`` is
+required). Explicit roots always take precedence over the installed packages.
+
 ``catalog_inputs`` is the one place that reads the lock. It does what capability-verifier's
 ``grading_inputs`` does: the frozen straight-route scenario (and evidence that names no scenario) has
 no world, so it returns ``(None, None)`` and the vendored parameters apply. Only its first
-revision is frozen; a later revision of that scenario names its world and takes the catalog path. Any other scenario needs both
-roots, the parameter file for that scenario and revision, and the world whose sha256 the lock
-recorded. Anything else raises ``EvaluationError``, so a lock whose shape changes fails loudly
-instead of grading on a default.
+revision is frozen; a later revision of that scenario names its world and takes the catalog path. Any other scenario needs the parameter file for that scenario and revision, and the world whose
+sha256 the lock recorded. Anything else raises ``EvaluationError``, so a lock whose shape changes
+fails loudly instead of grading on a default.
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
+from importlib import resources
 from pathlib import Path
 
 from livingproof_evaluator_scenario.compat import frozen_scenario_for, is_frozen_revision
@@ -67,17 +73,78 @@ def _root(path: Path | None, flag: str, scenario: str) -> Path:
     return Path(path)
 
 
+def _parse_json_object(raw: bytes, what: str, location: str) -> dict:
+    try:
+        document = json.loads(raw)
+    except ValueError as exc:
+        raise EvaluationError(f"{what} {location} is not JSON: {exc}.") from None
+    if not isinstance(document, dict):
+        raise EvaluationError(f"{what} {location} is not a JSON object.")
+    return document
+
+
 def _json(path: Path, what: str) -> tuple[bytes, dict]:
     if not path.is_file():
         raise EvaluationError(f"{what} is not in the checkout: {path} does not exist.")
     raw = path.read_bytes()
+    return raw, _parse_json_object(raw, what, str(path))
+
+
+def _installed_parameters(name: str, revision: str, scenario: str) -> dict:
+    if "/" in name or "\\" in name or name in ("", ".", ".."):
+        raise EvaluationError(f"invalid scenario name {name!r} for {scenario}.")
     try:
-        document = json.loads(raw)
-    except ValueError as exc:
-        raise EvaluationError(f"{what} {path} is not JSON: {exc}.") from None
-    if not isinstance(document, dict):
-        raise EvaluationError(f"{what} {path} is not a JSON object.")
-    return raw, document
+        root = resources.files("livingproof_scenario_parameters")
+    except ModuleNotFoundError:
+        raise EvaluationError(
+            f"{scenario} is graded on its world and parameter files, so --specs-root is required "
+            "when livingproof-scenario-parameters is not installed."
+        ) from None
+    resource = root.joinpath("scenarios", name, "parameters.json")
+    if not resource.is_file():
+        raise EvaluationError(
+            f"the parameter file for {scenario} is not in the installed "
+            "livingproof-scenario-parameters package (pass --specs-root)."
+        )
+    try:
+        raw = resource.read_bytes()
+    except OSError as exc:
+        raise EvaluationError(
+            f"cannot read installed parameter file for {scenario}: {exc}."
+        ) from None
+    parameters = _parse_json_object(
+        raw, f"the parameter file for {scenario}", "in livingproof-scenario-parameters"
+    )
+    got = _dict(parameters.get("scenario"))
+    if (got.get("id"), got.get("revision")) != (name, revision):
+        raise EvaluationError(
+            f"installed parameter file for {name} names "
+            f"{got.get('id')}@{got.get('revision')}, not {scenario} (pass --specs-root)."
+        )
+    return parameters
+
+
+def _installed_world(world_id: str, world_version: str, scenario: str) -> tuple[bytes, dict]:
+    try:
+        worlds_pkg = importlib.import_module("livingproof_worlds")
+    except ModuleNotFoundError:
+        raise EvaluationError(
+            f"{scenario} is graded on its world and parameter files, so --worlds-root is required "
+            "when livingproof-worlds is not installed."
+        ) from None
+    try:
+        raw = worlds_pkg.world_bytes(world_id, world_version)
+    except LookupError as exc:
+        raise EvaluationError(
+            f"world {world_id} {world_version} is not in the installed livingproof-worlds "
+            f"package (pass --worlds-root): {exc}."
+        ) from None
+    except OSError as exc:
+        raise EvaluationError(
+            f"cannot read installed world {world_id} {world_version}: {exc}."
+        ) from None
+    world = _parse_json_object(raw, f"world {world_id} {world_version}", "in livingproof-worlds")
+    return raw, world
 
 
 def catalog_inputs(
@@ -89,8 +156,8 @@ def catalog_inputs(
         return None, None
     name, revision = identity
     scenario = f"{name}@{revision}"
-    specs = _root(specs_root, "--specs-root", scenario)
-    worlds = _root(worlds_root, "--worlds-root", scenario)
+    specs = _root(specs_root, "--specs-root", scenario) if specs_root is not None else None
+    worlds = _root(worlds_root, "--worlds-root", scenario) if worlds_root is not None else None
 
     locked = _dict(_dict(_dict(manifest.get("lock")).get("content")).get("world"))
     # A run the verifier recorded has no lock: its ``world`` carries the id, version and sha256.
@@ -105,20 +172,30 @@ def catalog_inputs(
             "manifest field 'world' has no id and version to look the world up by."
         )
 
-    path = specs / "specs" / "scenarios" / name / "parameters.json"
-    _, parameters = _json(path, f"the parameter file for {scenario}")
-    got = _dict(parameters.get("scenario"))
-    if (got.get("id"), got.get("revision")) != (name, revision):
-        raise EvaluationError(
-            f"parameter file {path} names {got.get('id')}@{got.get('revision')}, not {scenario}."
-        )
+    if specs is not None:
+        path = specs / "specs" / "scenarios" / name / "parameters.json"
+        _, parameters = _json(path, f"the parameter file for {scenario}")
+        got = _dict(parameters.get("scenario"))
+        if (got.get("id"), got.get("revision")) != (name, revision):
+            raise EvaluationError(
+                f"parameter file {path} names {got.get('id')}@{got.get('revision')}, not {scenario}."
+            )
+    else:
+        parameters = _installed_parameters(name, revision, scenario)
 
-    path = worlds / "worlds" / str(named["id"]) / str(named["version"]) / "world.json"
-    raw, world = _json(path, f"world {named['id']} {named['version']}")
+    world_id = str(named["id"])
+    world_version = str(named["version"])
+    if worlds is not None:
+        path = worlds / "worlds" / world_id / world_version / "world.json"
+        raw, world = _json(path, f"world {world_id} {world_version}")
+        world_source = "the worlds checkout's"
+    else:
+        raw, world = _installed_world(world_id, world_version, scenario)
+        world_source = "the installed livingproof-worlds package's"
     actual = hashlib.sha256(raw).hexdigest()
     if actual != digest:
         raise EvaluationError(
-            f"world {named['id']} {named['version']} in the run lock has sha256 {digest}, "
-            f"not the worlds checkout's {actual}."
+            f"world {world_id} {world_version} in the run lock has sha256 {digest}, "
+            f"not {world_source} {actual}."
         )
     return world, parameters
