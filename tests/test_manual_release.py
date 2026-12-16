@@ -311,6 +311,12 @@ class TestPublishedIdentity:
         )
 
 
+def _assert_pinned_publisher_action(workflow, action):
+    source = f"Living-Proof-Labs/living-proof-labs.github.io/.github/actions/{action}"
+    pin = rf"^\s*uses:\s*{re.escape(source)}@[0-9a-fA-F]{{40}}[ \t]*(?:#.*)?$"
+    assert re.search(pin, workflow, re.MULTILINE), f"{action} must use an immutable publisher SHA"
+
+
 def test_pr_preview_and_release_bundle_contracts():
     assert "name: pr-preview-site" in DOCS
     assert "retention-days: 90" in DOCS
@@ -318,14 +324,12 @@ def test_pr_preview_and_release_bundle_contracts():
         "github-pages-v${MANUAL_VERSION}-${SOURCE_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
         in DOCS
     )
-    assert "publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in VERIFY
+    _assert_pinned_publisher_action(VERIFY, "publish-pr-previews")
     assert "steps.assemble.outputs.published == 'true'" in VERIFY
 
     previews_yml = (WORKFLOWS / "manual-previews.yml").read_text()
-    assert (
-        "resolve-latest-release@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in previews_yml
-    )
-    assert "publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in previews_yml
+    _assert_pinned_publisher_action(previews_yml, "resolve-latest-release")
+    _assert_pinned_publisher_action(previews_yml, "publish-pr-previews")
     assert "preview-workflow: verify.yml" in previews_yml
     assert "release-workflow: verify.yml" in previews_yml
     assert "allow-missing-release-bundle: 'true'" in previews_yml
