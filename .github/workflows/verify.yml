@@ -273,7 +273,6 @@ jobs:
         env:
           BASE_IMAGE: ${{ steps.load.outputs.image }}
           CANDIDATE_VERSION: ${{ needs.package-candidate.outputs.version }}
-          WHEEL: ${{ needs.package-candidate.outputs.wheel-name }}
           TARGET_IMAGE: livingproof-scenario-catalog-defaults:${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
@@ -290,18 +289,7 @@ jobs:
                 --no-deps --force-reinstall \
                 /tmp/candidate/livingproof_evaluator_scenario-*.whl \
                 /tmp/worlds/livingproof_worlds-2.1.0-*.whl
-              /opt/livingproof/bin/python - <<'"'"'PY'"'"'
-              import os
-              from importlib.metadata import version
-              from livingproof_worlds import world_sha256
-              from packaging.version import Version
-
-              assert version("livingproof-evaluator-scenario") == os.environ["CANDIDATE_VERSION"]
-              assert version("livingproof-worlds") == "2.1.0"
-              assert Version(version("livingproof-scenario-parameters")) >= Version("5.0.0")
-              sha = world_sha256("hallway-open", "0.2.0")
-              assert sha == os.environ["EXPECTED_WORLD_SHA"], sha
-              PY
+              /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; from livingproof_worlds import world_sha256; from packaging.version import Version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert version(\"livingproof-worlds\") == \"2.1.0\"; assert Version(version(\"livingproof-scenario-parameters\")) >= Version(\"5.0.0\"); sha = world_sha256(\"hallway-open\", \"0.2.0\"); assert sha == os.environ[\"EXPECTED_WORLD_SHA\"], sha"
               chmod -R a+rX /opt/livingproof
               rm -rf /tmp/uv /tmp/candidate /tmp/worlds
             '
@@ -548,7 +536,9 @@ jobs:
 
           check_refusal() {
             local cfg="$1" needle="$2"
-            local out="${RUNNER_TEMP}/catalog-refusal-$(basename "$cfg" .json)"
+            local name out output rc
+            name=$(basename "$cfg" .json)
+            out="${RUNNER_TEMP}/catalog-refusal-${name}"
             rm -rf "$out"
             set +e
             output=$(livingproof verifier run --config "$cfg" --output "$out" --robot unitree-g1 --sim mujoco --no-media 2>&1)
