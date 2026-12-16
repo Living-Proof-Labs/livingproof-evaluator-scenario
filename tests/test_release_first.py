@@ -64,7 +64,7 @@ def test_a_main_push_deploys_the_manual_built_after_the_release():
         assert re.search(
             rf"^      {name}: \$\{{\{{ needs\.manual-release\.outputs\.", deploy, re.M
         ), name
-    assert re.search(r"artifact_name: \$\{\{ needs\.manual-release\.outputs\.pages-name", deploy)
+    assert re.search(r"artifact-ids: \$\{\{ needs\.manual-release\.outputs\.pages-id", deploy)
 
 
 def test_the_gate_lets_a_main_push_skip_the_candidate_manual():
