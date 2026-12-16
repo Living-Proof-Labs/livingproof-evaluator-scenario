@@ -185,6 +185,7 @@ jobs:
           ARTIFACT_NAME: ${{ needs.build.outputs.pages-name }}
           ARTIFACT_DIGEST: ${{ needs.build.outputs.pages-digest }}
           PRODUCER_ATTEMPT: ${{ needs.build.outputs.pages-attempt }}
+          MANUAL_VERSION: ${{ inputs.version }}
           SOURCE_SHA: ${{ inputs.source-commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
