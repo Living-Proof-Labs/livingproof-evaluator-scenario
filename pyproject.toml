@@ -41,7 +41,7 @@ fallback_version = "0.1.dev0"
 packages = ["src/livingproof_evaluator_scenario"]
 
 # The implementation descriptor, frozen parameter file, icon artwork, and static report view are
-# data, not Python modules. Editable installs read them beside the source; a wheel must carry the
+# data, not Python modules. Editable installs read them from the checkout; a wheel must carry the
 # same files.
 [tool.hatch.build.targets.wheel.force-include]
 "livingproof-evaluator.json" = "livingproof_evaluator_scenario/livingproof-evaluator.json"
