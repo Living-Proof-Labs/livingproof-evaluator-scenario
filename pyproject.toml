@@ -9,6 +9,7 @@ dependencies = [
     "mcap>=1.6.0",
     "zstandard>=0.25.0",
     "livingproof-scenario-parameters>=5.0.0",
+    "livingproof-worlds>=2.2.0",
 ]
 
 [dependency-groups]
