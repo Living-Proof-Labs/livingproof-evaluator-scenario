@@ -450,10 +450,11 @@ jobs:
         needs.manual.outputs.pages-tar-sha256 != ''))
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       pages: write
       id-token: write
     concurrency:
-      group: github-pages
+      group: repository-manual-pages
       cancel-in-progress: false
     environment:
       name: github-pages
@@ -574,7 +575,23 @@ jobs:
           bash scripts/read-release.sh
           current=$(timeout 30s git -c credential.helper= ls-remote --exit-code "$remote" refs/heads/main)
           test "$current" = "$SOURCE_SHA"$'\t'refs/heads/main
+      - name: Download release Pages artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.manual-release.outputs.pages-id || needs.manual.outputs.pages-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/release-site
+      - name: Extract release manual
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ runner.temp }}/release-manual"
+          tar -xf "${{ runner.temp }}/release-site/artifact.tar" -C "${{ runner.temp }}/release-manual"
+          test -f "${{ runner.temp }}/release-manual/index.html"
+      - name: Assemble open PR previews
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
+        with:
+          main-dir: ${{ runner.temp }}/release-manual
+          preview-workflow: verify.yml
+          output-dir: ${{ runner.temp }}/combined-site
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         id: deployment
-        with:
-          artifact_name: ${{ needs.manual-release.outputs.pages-name || needs.manual.outputs.pages-name }}
