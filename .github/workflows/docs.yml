@@ -110,7 +110,7 @@ jobs:
         run: uv sync --locked --no-python-downloads --reinstall-package livingproof-evaluator-scenario
       - run: task docs:setup
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io@28e3b26caf4690e05a90e909455437ac64a7778e # v2.4.2
         with:
           destination: artifacts/docs-brand.css
       - run: task docs:build

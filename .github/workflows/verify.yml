@@ -33,7 +33,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.0.15-development@sha256:36d30513f688da614da2586e76846e1636caf6f1babc68a812e6990c98839275
+      image: ghcr.io/living-proof-labs/livingproof:17.0.20-development@sha256:f540fa9407182f991c3d512c5800f05e754be70d49ecf151846d5a3d306bc865
       options: --user root
     defaults:
       run:
@@ -199,7 +199,7 @@ jobs:
     name: system-test
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
-    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@e6e9828f367b44a14d95d9250f7fd4e8e145e204 # v17.0.15
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@a346e6bf44dae830c188baea3045c3d79f1db473 # v17.0.20
     permissions:
       contents: read
       actions: read
@@ -273,7 +273,7 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.0.15-development@sha256:36d30513f688da614da2586e76846e1636caf6f1babc68a812e6990c98839275
+      image: ghcr.io/living-proof-labs/livingproof:17.0.20-development@sha256:f540fa9407182f991c3d512c5800f05e754be70d49ecf151846d5a3d306bc865
       options: --user root
     defaults:
       run:
@@ -363,7 +363,7 @@ jobs:
           printf '%s  SHA256SUMS\n' "$CHECKSUM_DIGEST" | sha256sum --check --strict
           sha256sum --check --strict SHA256SUMS
       - name: Publish verified distributions and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@f4bc4479f7111f303ef6bac4ea1f9cca2497cb99 # v10.0.27
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@885b9b43bc5653c63bf11eece7ec910a35680ed8 # v10.0.31
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -589,7 +589,7 @@ jobs:
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
         id: assemble
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@28e3b26caf4690e05a90e909455437ac64a7778e # v2.4.2
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: verify.yml
