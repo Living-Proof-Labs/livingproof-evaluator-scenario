@@ -194,9 +194,9 @@ Exit 0 writes results. Exit 1 is a refusal or an uncaught crash. Exit 2, from ar
 ## Report view and `path-map.svg` output
 
 When grading produces position samples over a known world (from `--world`, `--worlds-root`,
-or the frozen straight-route world), `result.write_run`, `verifier_run.write_run`, and
-`media.write_media_run` write `path-map.svg` (or `<trial_id>-path-map.svg` for multi-trial
-runs) alongside the trial result JSON files and cite it in `inputs` with role
-`evaluator-output`. Each step in `scenario.steps` also includes `title`, `description`,
+the installed `livingproof-worlds` package, or the frozen straight-route world),
+`result.write_run`, `verifier_run.write_run`, and `media.write_media_run` write
+`path-map.svg` (or `<trial_id>-path-map.svg` for multi-trial runs) alongside the trial
+result JSON files and cite it in `inputs` with role `evaluator-output`. Each step in `scenario.steps` also includes `title`, `description`,
 and optional `details.time`. See [Report view](evaluator-view.md) for layout and integration
 details.

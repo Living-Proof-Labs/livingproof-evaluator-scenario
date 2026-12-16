@@ -130,7 +130,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "livingproof-scenario-parameters", specifier = ">=3.3.8" },
+    { name = "livingproof-scenario-parameters", specifier = ">=5.0.0" },
     { name = "mcap", specifier = ">=1.6.0" },
     { name = "zstandard", specifier = ">=0.25.0" },
 ]

@@ -207,19 +207,425 @@ jobs:
       candidate-artifact: ${{ needs.package-candidate.outputs.artifact-name }}
       summary-label: Scenario evaluator candidate
       artifact-prefix: scenario-candidate
+  system-test-catalog-defaults:
+    name: system-test (installed catalog defaults)
+    needs: [package-candidate]
+    if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Check out livingproof-worlds v2.1.0
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Living-Proof-Labs/livingproof-worlds
+          ref: v2.1.0
+          fetch-depth: 0
+          fetch-tags: true
+          path: livingproof-worlds-src
+          persist-credentials: false
+      - name: Check out robot-capability-specs v5.0.0
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Living-Proof-Labs/robot-capability-specs
+          ref: v5.0.0
+          fetch-depth: 0
+          fetch-tags: true
+          path: robot-capability-specs-src
+          persist-credentials: false
+      - name: Verify pinned catalog checkout commits
+        run: |
+          set -euo pipefail
+          test "$(git -C livingproof-worlds-src rev-parse 'v2.1.0^{commit}')" = "ea150e86d8b6cdf0e9a5a649fe3eff6263cb0681"
+          test "$(git -C robot-capability-specs-src rev-parse 'v5.0.0^{commit}')" = "b0ae50619205c380fbed23a2fefb1917dfe2817a"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - name: Build livingproof-worlds v2.1.0 wheel
+        run: uv build --wheel --out-dir "${RUNNER_TEMP}/worlds-dist" livingproof-worlds-src
+      - name: Download candidate distribution
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package-candidate.outputs.artifact-id }}
+          path: ${{ runner.temp }}/candidate-dist
+          merge-multiple: true
+      - name: Verify candidate wheel checksum
+        env:
+          WHEEL: ${{ needs.package-candidate.outputs.wheel-name }}
+          WHEEL_SHA256: ${{ needs.package-candidate.outputs.wheel-sha256 }}
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/candidate-dist"
+          sha256sum --strict -c SHA256SUMS
+          printf '%s  %s\n' "$WHEEL_SHA256" "$WHEEL" | sha256sum --strict -c -
+      - name: Load pinned Living Proof runtime image
+        id: load
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@6678d4e560c427a1491e333be24b6923941bf03a # v17.0.21
+        with:
+          step: load-image
+      - name: Install candidate evaluator and livingproof-worlds into runtime image
+        id: prep
+        env:
+          BASE_IMAGE: ${{ steps.load.outputs.image }}
+          CANDIDATE_VERSION: ${{ needs.package-candidate.outputs.version }}
+          WHEEL: ${{ needs.package-candidate.outputs.wheel-name }}
+          TARGET_IMAGE: livingproof-scenario-catalog-defaults:${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          cid="scenario-catalog-defaults-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          expected_world_sha=$(sha256sum livingproof-worlds-src/worlds/hallway-open/0.2.0/world.json | awk '{print $1}')
+          docker rm -f "$cid" >/dev/null 2>&1 || true
+          docker create --name "$cid" --user 0:0 \
+            -e "CANDIDATE_VERSION=${CANDIDATE_VERSION}" \
+            -e "EXPECTED_WORLD_SHA=${expected_world_sha}" \
+            --entrypoint /bin/bash \
+            "$BASE_IMAGE" \
+            -euo pipefail -c '
+              /tmp/uv pip install --offline --no-cache --python /opt/livingproof/bin/python \
+                --no-deps --force-reinstall \
+                /tmp/candidate/livingproof_evaluator_scenario-*.whl \
+                /tmp/worlds/livingproof_worlds-2.1.0-*.whl
+              /opt/livingproof/bin/python - <<'"'"'PY'"'"'
+              import os
+              from importlib.metadata import version
+              from livingproof_worlds import world_sha256
+              from packaging.version import Version
+
+              assert version("livingproof-evaluator-scenario") == os.environ["CANDIDATE_VERSION"]
+              assert version("livingproof-worlds") == "2.1.0"
+              assert Version(version("livingproof-scenario-parameters")) >= Version("5.0.0")
+              sha = world_sha256("hallway-open", "0.2.0")
+              assert sha == os.environ["EXPECTED_WORLD_SHA"], sha
+              PY
+              chmod -R a+rX /opt/livingproof
+              rm -rf /tmp/uv /tmp/candidate /tmp/worlds
+            '
+          docker cp "$(command -v uv)" "$cid:/tmp/uv"
+          docker cp "${RUNNER_TEMP}/candidate-dist" "$cid:/tmp/candidate"
+          docker cp "${RUNNER_TEMP}/worlds-dist" "$cid:/tmp/worlds"
+          docker start -a "$cid"
+          docker commit \
+            --change 'ENTRYPOINT ["livingproof"]' \
+            --change 'CMD ["--help"]' \
+            "$cid" "$TARGET_IMAGE" >/dev/null
+          docker rm -f "$cid" >/dev/null
+          echo "image=${TARGET_IMAGE}" >> "$GITHUB_OUTPUT"
+      - name: Put tested image command first on PATH
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@6678d4e560c427a1491e333be24b6923941bf03a # v17.0.21
+        with:
+          step: setup-shim
+          image: ${{ steps.prep.outputs.image }}
+      - name: Stage catalog-defaults and explicit-root test configurations
+        id: stage
+        env:
+          CANDIDATE_VERSION: ${{ needs.package-candidate.outputs.version }}
+        run: |
+          set -euo pipefail
+          inputs="${RUNNER_TEMP}/catalog-defaults-inputs"
+          rm -rf "$inputs"
+          mkdir -p \
+            "$inputs/explicit-specs/specs/scenarios/walk-hallway" \
+            "$inputs/explicit-worlds/worlds/hallway-open/0.2.0" \
+            "$inputs/override-specs/specs/scenarios/walk-hallway" \
+            "$inputs/bad-rev-specs/specs/scenarios/walk-hallway" \
+            "$inputs/bad-hash-worlds/worlds/hallway-open/0.2.0"
+          cp livingproof-worlds-src/worlds/hallway-open/0.2.0/world.json "$inputs/hallway-open.json"
+          cp livingproof-worlds-src/worlds/hallway-open/0.2.0/world.json "$inputs/explicit-worlds/worlds/hallway-open/0.2.0/world.json"
+          cp robot-capability-specs-src/specs/scenarios/walk-hallway/parameters.json "$inputs/explicit-specs/specs/scenarios/walk-hallway/parameters.json"
+          python3 - "$inputs" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          inputs = Path(sys.argv[1])
+          scenario_version = os.environ["CANDIDATE_VERSION"]
+          params = json.loads((inputs / "explicit-specs/specs/scenarios/walk-hallway/parameters.json").read_text(encoding="utf-8"))
+
+          override = json.loads(json.dumps(params))
+          override["parameters"]["command_speed"]["value"] = 0.25
+          (inputs / "override-specs/specs/scenarios/walk-hallway/parameters.json").write_text(
+              json.dumps(override, indent=2) + "\n", encoding="utf-8"
+          )
+
+          bad_rev = json.loads(json.dumps(params))
+          bad_rev["scenario"]["revision"] = "9.9.9"
+          (inputs / "bad-rev-specs/specs/scenarios/walk-hallway/parameters.json").write_text(
+              json.dumps(bad_rev, indent=2) + "\n", encoding="utf-8"
+          )
+
+          world_raw = (inputs / "hallway-open.json").read_bytes()
+          (inputs / "bad-hash-worlds/worlds/hallway-open/0.2.0/world.json").write_bytes(world_raw + b" ")
+
+          def write_cfg(name: str, **trial_extras) -> None:
+              trial = {
+                  "name": "hallway-walk",
+                  "scenario": "walk-hallway@0.2.0",
+                  "configuration": "playground",
+                  "duration_s": 1.0,
+                  "world": {
+                      "document": "hallway-open.json",
+                      "id": "hallway-open",
+                      "version": "0.2.0",
+                  },
+                  **trial_extras,
+              }
+              (inputs / name).write_text(
+                  json.dumps(
+                      {
+                          "format": "livingproof-verifier-config/2.0.0",
+                          "trial": trial,
+                          "evaluators": [
+                              {"package": "livingproof-evaluator-scenario", "version": scenario_version}
+                          ],
+                      },
+                      indent=2,
+                  )
+                  + "\n",
+                  encoding="utf-8",
+              )
+
+          write_cfg("no-roots-config.json")
+          write_cfg("explicit-roots-config.json", specs_root="explicit-specs", worlds_root="explicit-worlds")
+          write_cfg("override-specs-config.json", specs_root="override-specs", worlds_root="explicit-worlds")
+          write_cfg("bad-specs-override-config.json", specs_root="bad-rev-specs")
+          write_cfg("bad-worlds-override-config.json", worlds_root="bad-hash-worlds")
+          PY
+          echo "inputs=${inputs}" >> "$GITHUB_OUTPUT"
+      - name: Run verify-action with no catalog roots configured
+        id: verify_no_roots
+        uses: Living-Proof-Labs/verify-action@fe40ac39bf38c1ab60ef175bed74a685cbc557b9 # v1.7.1
+        with:
+          config: ${{ steps.stage.outputs.inputs }}/no-roots-config.json
+          output: ${{ runner.temp }}/catalog-defaults-no-roots
+          robot: unitree-g1
+          sim: mujoco
+          media: "false"
+      - name: Run verify-action with explicit catalog roots configured
+        id: verify_explicit_roots
+        uses: Living-Proof-Labs/verify-action@fe40ac39bf38c1ab60ef175bed74a685cbc557b9 # v1.7.1
+        with:
+          config: ${{ steps.stage.outputs.inputs }}/explicit-roots-config.json
+          output: ${{ runner.temp }}/catalog-defaults-explicit-roots
+          robot: unitree-g1
+          sim: mujoco
+          media: "false"
+      - name: Run verify-action with overriding explicit specs_root
+        id: verify_override_specs
+        uses: Living-Proof-Labs/verify-action@fe40ac39bf38c1ab60ef175bed74a685cbc557b9 # v1.7.1
+        with:
+          config: ${{ steps.stage.outputs.inputs }}/override-specs-config.json
+          output: ${{ runner.temp }}/catalog-defaults-override-specs
+          robot: unitree-g1
+          sim: mujoco
+          media: "false"
+      - name: Verify catalog-defaults parity, explicit-root precedence, and refusals
+        env:
+          TEST_IMAGE: ${{ steps.prep.outputs.image }}
+          INPUTS: ${{ steps.stage.outputs.inputs }}
+          NO_ROOTS_RUN_JSON: ${{ steps.verify_no_roots.outputs.run_json }}
+          EXPLICIT_RUN_JSON: ${{ steps.verify_explicit_roots.outputs.run_json }}
+          OVERRIDE_RUN_JSON: ${{ steps.verify_override_specs.outputs.run_json }}
+        run: |
+          set -euo pipefail
+          for run_json in "$NO_ROOTS_RUN_JSON" "$EXPLICIT_RUN_JSON" "$OVERRIDE_RUN_JSON"; do
+            run_dir="$(dirname "$run_json")"
+            docker run --rm --network none \
+              -v "${RUNNER_TEMP}:${RUNNER_TEMP}:ro" \
+              --entrypoint /opt/livingproof/bin/livingproof-results \
+              "$TEST_IMAGE" \
+              verify "$run_dir"
+          done
+
+          no_roots_manifest="$(dirname "$NO_ROOTS_RUN_JSON")/evidence-manifest/manifest.json"
+          test -f "$no_roots_manifest"
+          cli_no_roots="${RUNNER_TEMP}/cli-no-roots-out"
+          cli_explicit="${RUNNER_TEMP}/cli-explicit-out"
+          rm -rf "$cli_no_roots" "$cli_explicit"
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "${RUNNER_TEMP}:${RUNNER_TEMP}" \
+            --entrypoint /opt/livingproof/bin/python \
+            "$TEST_IMAGE" \
+            -m livingproof_evaluator_scenario "$no_roots_manifest" \
+            --out "$cli_no_roots" \
+            --started-at 2026-12-16T00:00:00Z --completed-at 2026-12-16T00:00:00Z
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "${RUNNER_TEMP}:${RUNNER_TEMP}" \
+            --entrypoint /opt/livingproof/bin/python \
+            "$TEST_IMAGE" \
+            -m livingproof_evaluator_scenario "$no_roots_manifest" \
+            --out "$cli_explicit" \
+            --specs-root "$INPUTS/explicit-specs" \
+            --worlds-root "$INPUTS/explicit-worlds" \
+            --started-at 2026-12-16T00:00:00Z --completed-at 2026-12-16T00:00:00Z
+
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "${RUNNER_TEMP}:${RUNNER_TEMP}:ro" \
+            -e "INPUTS=${INPUTS}" \
+            -e "NO_ROOTS_RUN_JSON=${NO_ROOTS_RUN_JSON}" \
+            -e "EXPLICIT_RUN_JSON=${EXPLICIT_RUN_JSON}" \
+            -e "OVERRIDE_RUN_JSON=${OVERRIDE_RUN_JSON}" \
+            -e "CLI_NO_ROOTS=${cli_no_roots}" \
+            -e "CLI_EXPLICIT=${cli_explicit}" \
+            --entrypoint /opt/livingproof/bin/python \
+            "$TEST_IMAGE" - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          from livingproof_evaluator_scenario.result import canonical_json
+
+          inputs = Path(os.environ["INPUTS"])
+          expected_world_sha = hashlib.sha256((inputs / "hallway-open.json").read_bytes()).hexdigest()
+          installed_params = json.loads(
+              (inputs / "explicit-specs/specs/scenarios/walk-hallway/parameters.json").read_text(encoding="utf-8")
+          )
+          override_params = json.loads(
+              (inputs / "override-specs/specs/scenarios/walk-hallway/parameters.json").read_text(encoding="utf-8")
+          )
+          installed_params_sha = hashlib.sha256(canonical_json(installed_params)).hexdigest()
+          override_params_sha = hashlib.sha256(canonical_json(override_params)).hexdigest()
+          assert installed_params_sha != override_params_sha
+
+          def load_bundle(run_json_path: str):
+              run_path = Path(run_json_path)
+              run_dir = run_path.parent
+              doc = json.loads(run_path.read_text(encoding="utf-8"))
+              assert doc["scenario"]["id"] == "walk-hallway", doc["scenario"]
+              assert doc["scenario"]["version"] == "0.2.0", doc["scenario"]
+              assert doc["world"] == {
+                  "id": "hallway-open",
+                  "version": "0.2.0",
+                  "sha256": expected_world_sha,
+              }, doc["world"]
+              assert [e["id"] for e in doc["evaluators"]] == ["livingproof-scenario"], doc["evaluators"]
+              eval_result_art = next(
+                  a for a in doc["artifacts"]
+                  if a["role"] == "evaluator-result" and a["producer"] == "livingproof-scenario"
+              )
+              thresholds_art = next(
+                  a for a in doc["artifacts"]
+                  if a["role"] == "thresholds" and a["producer"] == "livingproof-scenario"
+              )
+              svg_art = next(
+                  a for a in doc["artifacts"]
+                  if a["role"] == "evaluator-output" and a["producer"] == "livingproof-scenario" and a["path"].endswith("path-map.svg")
+              )
+              eval_doc = json.loads((run_dir / eval_result_art["path"]).read_text(encoding="utf-8"))
+              thresholds_bytes = (run_dir / thresholds_art["path"]).read_bytes()
+              thresholds_doc = json.loads(thresholds_bytes)
+              svg_text = (run_dir / svg_art["path"]).read_text(encoding="utf-8")
+              assert "<svg" in svg_text
+              return doc, eval_doc, thresholds_bytes, thresholds_doc
+
+          no_run, no_eval, no_thr_bytes, no_thr_doc = load_bundle(os.environ["NO_ROOTS_RUN_JSON"])
+          ex_run, ex_eval, ex_thr_bytes, _ = load_bundle(os.environ["EXPLICIT_RUN_JSON"])
+          _, _, ov_thr_bytes, ov_thr_doc = load_bundle(os.environ["OVERRIDE_RUN_JSON"])
+
+          assert no_run["evaluators"][0]["verdict"] == ex_run["evaluators"][0]["verdict"]
+          assert [(s["id"], s["verdict"]) for s in no_eval["scenario"]["steps"]] == [
+              (s["id"], s["verdict"]) for s in ex_eval["scenario"]["steps"]
+          ]
+          assert len(no_eval["scenario"]["steps"]) == 4
+          assert no_thr_bytes == ex_thr_bytes
+          assert no_thr_doc["parameters"]["sha256"] == installed_params_sha
+          assert ov_thr_doc["parameters"]["sha256"] == override_params_sha
+          assert ov_thr_bytes != no_thr_bytes
+
+          cli_no_dir = Path(os.environ["CLI_NO_ROOTS"])
+          cli_ex_dir = Path(os.environ["CLI_EXPLICIT"])
+          no_files = {p.name: p.read_bytes() for p in sorted(cli_no_dir.iterdir()) if p.is_file()}
+          ex_files = {p.name: p.read_bytes() for p in sorted(cli_ex_dir.iterdir()) if p.is_file()}
+          assert set(no_files) == {"hallway-walk.json", "thresholds.json", "path-map.svg"}
+          assert no_files == ex_files
+          assert no_files["thresholds.json"] == no_thr_bytes
+          PY
+
+          check_refusal() {
+            local cfg="$1" needle="$2"
+            local out="${RUNNER_TEMP}/catalog-refusal-$(basename "$cfg" .json)"
+            rm -rf "$out"
+            set +e
+            output=$(livingproof verifier run --config "$cfg" --output "$out" --robot unitree-g1 --sim mujoco --no-media 2>&1)
+            rc=$?
+            set -e
+            echo "$output"
+            test "$rc" -eq 1
+            test ! -e "$out"
+            grep -Fq "$needle" <<< "$output"
+          }
+          check_refusal "$INPUTS/bad-specs-override-config.json" "9.9.9"
+          check_refusal "$INPUTS/bad-worlds-override-config.json" "sha256"
+      - name: Stage no-roots results for report-action
+        run: |
+          set -euo pipefail
+          rm -rf "${RUNNER_TEMP}/catalog-defaults-stage"
+          livingproof results-github-actions stage \
+            --source "${RUNNER_TEMP}/catalog-defaults-no-roots" \
+            --output "${RUNNER_TEMP}/catalog-defaults-stage"
+      - name: Upload staged no-roots results
+        id: upload_results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: catalog-defaults-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/catalog-defaults-stage
+          if-no-files-found: error
+          retention-days: 14
+      - name: Assemble and upload report via report-action
+        uses: Living-Proof-Labs/report-action@a0260bd1b2977a5639f75582ba8594446ef95575 # v1.10.0
+        with:
+          target: ${{ github.repository }}#${{ steps.upload_results.outputs.artifact-id }}
+          output: ${{ runner.temp }}/catalog-defaults-report
+          artifact-name: catalog-defaults-report-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify assembled report outputs
+        env:
+          EXPECTED_RUN_ID: ${{ steps.verify_no_roots.outputs.run_id }}
+          EXPECTED_VERDICT: ${{ steps.verify_no_roots.outputs.verdict }}
+        run: |
+          set -euo pipefail
+          report_dir="${RUNNER_TEMP}/catalog-defaults-report"
+          test -f "$report_dir/.nojekyll"
+          test -s "$report_dir/index.html"
+          test -s "$report_dir/index.json"
+          test -s "$report_dir/runs/$EXPECTED_RUN_ID/run.json"
+          python3 - "$report_dir" "$EXPECTED_RUN_ID" "$EXPECTED_VERDICT" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          report_dir = Path(sys.argv[1])
+          run_id = sys.argv[2]
+          expected_verdict = sys.argv[3]
+          index = json.loads((report_dir / "index.json").read_text(encoding="utf-8"))
+          entry = next((r for r in index["runs"] if r["id"] == run_id), None)
+          assert entry is not None, index
+          assert entry["verdict"] == expected_verdict, entry
+          run_doc = json.loads((report_dir / "runs" / run_id / "run.json").read_text(encoding="utf-8"))
+          assert [e["id"] for e in run_doc["evaluators"]] == ["livingproof-scenario"], run_doc["evaluators"]
+          svg_art = next(
+              a for a in run_doc["artifacts"]
+              if a["role"] == "evaluator-output" and a["producer"] == "livingproof-scenario" and a["path"].endswith("path-map.svg")
+          )
+          assert (report_dir / "runs" / run_id / svg_art["path"]).is_file()
+          PY
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version, package-candidate, manual, system-test]
+    needs: [verify, version, package-candidate, manual, system-test, system-test-catalog-defaults]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "package-candidate", "system-test"], "merge_group": ["version", "manual"]}'
+      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "package-candidate", "system-test", "system-test-catalog-defaults"], "merge_group": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |

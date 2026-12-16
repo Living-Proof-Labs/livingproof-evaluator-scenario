@@ -16,6 +16,7 @@ GATE_NEEDS = [
     "package-candidate",
     "manual",
     "system-test",
+    "system-test-catalog-defaults",
 ]
 # Jobs that deliberately sit outside the gate: they run only after a merge to main.
 OUTSIDE_GATE = [
@@ -118,6 +119,7 @@ def test_forecast_skip_does_not_propagate_past_candidate_packaging():
     for name, required in {
         "verify": ("package-candidate",),
         "system-test": ("package-candidate",),
+        "system-test-catalog-defaults": ("package-candidate",),
         "release": ("verify",),
         "package-release": ("release",),
         "publish-release": ("release", "package-release"),

@@ -85,6 +85,10 @@ before advertising a live manual or adding it to the organization directory.
 
 Each verification run executes the shared end-to-end mock system test
 (`Living-Proof-Labs/livingproof/.github/workflows/system-test.yml`) against the
-candidate wheel. When built in continuous integration, the published manual and
-pull request previews include the passing [system test report](system-test/index.html)
-under `system-test/`.
+candidate wheel, plus an installed-catalog defaults system test that exercises
+`verify-action` and `report-action` on `walk-hallway@0.2.0` in
+`hallway-open@0.2.0` without `--specs-root` or `--worlds-root` (against
+`livingproof-scenario-parameters` and `livingproof-worlds` `v2.1.0`) and checks
+that explicit roots override installed catalogs. When built in continuous
+integration, the published manual and pull request previews include the passing
+[system test report](system-test/index.html) under `system-test/`.

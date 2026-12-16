@@ -25,7 +25,12 @@ SHA = "a" * 40
 OTHER = "b" * 40
 EXPECTED_SKIPS = {
     "push": ["manual", "version"],
-    "workflow_dispatch": ["package-candidate", "system-test", "verify"],
+    "workflow_dispatch": [
+        "package-candidate",
+        "system-test",
+        "system-test-catalog-defaults",
+        "verify",
+    ],
     "merge_group": ["manual", "version"],
 }
 
@@ -139,15 +144,42 @@ def test_the_gate_skips_are_exactly_the_documented_ones():
         ("merge_group", ["version", "manual"], True),
         ("merge_group", ["version", "manual", "system-test"], False),
         ("merge_group", ["system-test"], False),
+        ("merge_group", ["system-test-catalog-defaults"], False),
         ("pull_request", ["system-test"], False),
         ("pull_request", ["manual"], False),
         ("pull_request", ["version"], False),
+        ("pull_request", ["system-test-catalog-defaults"], False),
         ("push", ["version", "manual"], True),
         ("push", ["manual"], True),
         ("push", ["system-test"], False),
-        ("workflow_dispatch", ["verify", "package-candidate", "system-test"], True),
-        ("workflow_dispatch", ["verify", "package-candidate", "system-test", "manual"], False),
-        ("workflow_dispatch", ["verify", "package-candidate", "system-test", "version"], False),
+        ("push", ["system-test-catalog-defaults"], False),
+        (
+            "workflow_dispatch",
+            ["verify", "package-candidate", "system-test", "system-test-catalog-defaults"],
+            True,
+        ),
+        (
+            "workflow_dispatch",
+            [
+                "verify",
+                "package-candidate",
+                "system-test",
+                "system-test-catalog-defaults",
+                "manual",
+            ],
+            False,
+        ),
+        (
+            "workflow_dispatch",
+            [
+                "verify",
+                "package-candidate",
+                "system-test",
+                "system-test-catalog-defaults",
+                "version",
+            ],
+            False,
+        ),
     ],
 )
 def test_the_gate_lets_each_event_skip_only_its_own_jobs(event, skipped, passes):
@@ -157,6 +189,7 @@ def test_the_gate_lets_each_event_skip_only_its_own_jobs(event, skipped, passes)
         "package-candidate",
         "manual",
         "system-test",
+        "system-test-catalog-defaults",
     ]
     results = {j: "skipped" if j in skipped else "success" for j in jobs}
     assert gate(results, event) is passes
