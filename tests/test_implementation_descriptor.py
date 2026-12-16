@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import zipfile
 from pathlib import Path
 
 from evaluator_contract import implementation_validator, result_validator
@@ -366,3 +367,26 @@ def test_a_usage_error_exits_2_and_is_a_failure() -> None:
 def test_the_manual_names_the_descriptor_declaration() -> None:
     for path in (README, GUIDE, INDEX):
         assert DECLARATION in path.read_text(encoding="utf-8")
+
+
+def test_built_wheel_ships_implementation_descriptor(tmp_path: Path) -> None:
+    dist_dir = tmp_path / "dist"
+    proc = subprocess.run(
+        [sys.executable, "-m", "build", "--wheel", "--no-isolation", "--outdir", str(dist_dir)],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    wheels = list(dist_dir.glob("*.whl"))
+    assert len(wheels) == 1
+    with zipfile.ZipFile(wheels[0]) as zf:
+        members = zf.namelist()
+        member = "livingproof_evaluator_scenario/livingproof-evaluator.json"
+        assert [name for name in members if name.endswith("livingproof-evaluator.json")] == [member]
+        assert zf.read(member) == DESCRIPTOR.read_bytes()
+        record_files = [name for name in members if name.endswith(".dist-info/RECORD")]
+        assert len(record_files) == 1
+        record_lines = zf.read(record_files[0]).decode("utf-8").splitlines()
+        assert any(line.startswith(f"{member},") for line in record_lines)
