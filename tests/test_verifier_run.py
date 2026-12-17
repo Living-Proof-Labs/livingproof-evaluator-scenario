@@ -215,6 +215,7 @@ def test_a_trial_the_verifier_recorded_as_error_is_not_graded(tmp_path):
     assert all(
         "recorded this trial as ERROR" in s["summary"] for s in document["scenario"]["steps"]
     )
+    assert document["descriptor"]["findings"] == []
 
 
 def test_a_trial_with_no_observations_is_not_graded_as_a_clean_pass(tmp_path):
@@ -222,6 +223,7 @@ def test_a_trial_with_no_observations_is_not_graded_as_a_clean_pass(tmp_path):
     _rewrite(manifest, lambda m: None, trial=lambda d: {**d, "observations": []})
     document, _ = _grade(manifest, tmp_path)
     assert set(_verdicts(document).values()) == {"INCONCLUSIVE"}
+    assert document["descriptor"]["findings"] == []
 
 
 def test_an_observation_without_a_base_pose_leaves_the_base_steps_inconclusive(tmp_path):

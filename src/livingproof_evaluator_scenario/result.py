@@ -259,7 +259,9 @@ def _plain_text(value: object) -> str:
 def step_findings(steps: list[dict], *, trial_id: str | None = None) -> list[dict]:
     """Build contract-valid ``descriptor.findings`` entries from failing steps."""
     findings: list[dict] = []
-    plain_trial = _plain_text(trial_id)[:_MAX_TRIAL_TEXT] if isinstance(trial_id, str) else ""
+    plain_trial = (
+        _plain_text(_plain_text(trial_id)[:_MAX_TRIAL_TEXT]) if isinstance(trial_id, str) else ""
+    )
     for step in steps:
         if not isinstance(step, dict) or step.get("verdict") != "FAIL":
             continue
@@ -267,7 +269,10 @@ def step_findings(steps: list[dict], *, trial_id: str | None = None) -> list[dic
         summary = _plain_text(step.get("summary"))
         text = f"{label}: {summary}" if summary else label
         if len(text) > _MAX_FINDING_TEXT:
-            text = text[: _MAX_FINDING_TEXT - 3].rstrip() + "..."
+            cut = text[: _MAX_FINDING_TEXT - 3].rstrip()
+            if " " in cut:
+                cut = cut.rsplit(" ", 1)[0].rstrip()
+            text = (cut or text[: _MAX_FINDING_TEXT - 3].rstrip()) + "..."
         finding: dict = {
             "text": text,
             "severity": "Needs attention",
@@ -276,7 +281,9 @@ def step_findings(steps: list[dict], *, trial_id: str | None = None) -> list[dic
         }
         details = step.get("details")
         if isinstance(details, dict) and is_finite_number(details.get("time")):
-            finding["time"] = f"{float(details['time']):.2f} s"
+            time_text = f"{float(details['time']):.2f} s"
+            if len(time_text) <= _MAX_TRIAL_TEXT:
+                finding["time"] = time_text
         if plain_trial:
             finding["trial"] = plain_trial
         findings.append(finding)

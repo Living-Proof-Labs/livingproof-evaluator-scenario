@@ -163,8 +163,27 @@ def test_step_findings_normalizes_angle_brackets_and_truncates_long_text():
     assert findings[0]["time"] == "9.50 s"
     assert findings[0]["trial"] == "trial below 01 exceeds"
     assert "<" not in findings[1]["text"] and ">" not in findings[1]["text"]
-    assert len(findings[1]["text"]) == 280
+    assert len(findings[1]["text"]) <= 280
     assert findings[1]["text"].endswith("...")
+    assert "x" not in findings[1]["text"]
+
+    # Cf-only prefix before visible character must not emit a Cf-only trial field after slicing.
+    cf_only = step_findings(
+        [{"verdict": "FAIL", "summary": ""}],
+        trial_id=("\u200b" * 45) + "trial",
+    )
+    assert cf_only == [
+        {
+            "text": "Scenario check",
+            "severity": "Needs attention",
+            "tier": "verdict",
+            "reported_by": "Scenario",
+        }
+    ]
+
+    # At most 50 findings are emitted (descriptor schema maxItems=50).
+    capped = step_findings([{"id": f"s{i}", "verdict": "FAIL"} for i in range(60)])
+    assert len(capped) == 50
 
 
 def test_write_run_stores_one_file_per_trial(tmp_path):
