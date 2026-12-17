@@ -352,7 +352,9 @@ def test_pages_deploy_uses_attempt_scoped_artifact_and_waits_for_rest_api(
     wait = step(block, "Wait for Pages artifact in REST API")
     assert f"ARTIFACT_NAME: {expected_artifact_name}" in wait
     last = steps(block)[-1]
-    assert "uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@" in last
+    assert (
+        "uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@" in last
+    )
     assert "uses: actions/deploy-pages@" not in last
     assert f"artifact_name: {expected_artifact_name}" in last
 
