@@ -164,7 +164,10 @@ def test_deploy_is_after_the_published_release_of_the_manual_version():
     )
     assert env["RELEASE_TAG"] == "${{ needs.release.outputs.git-tag || inputs.release_tag }}"
     last = steps(deploy)[-1]
-    assert "uses: actions/deploy-pages@" in last
+    assert (
+        "uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@" in last
+    )
+    assert "uses: actions/deploy-pages@" not in last
     preflight = steps(deploy)[0]
     for binding in (
         'test "$RELEASE_TAG" = "v$MANUAL_VERSION"',

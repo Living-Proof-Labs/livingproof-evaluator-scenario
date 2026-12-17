@@ -48,7 +48,11 @@ class DeployGuardTest(unittest.TestCase):
             guard["name"],
             "Require a published stable release at current main inside the deployment lock",
         )
-        self.assertTrue(deploy["steps"][-1]["uses"].startswith("actions/deploy-pages@"))
+        shared_deploy = (
+            "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+        )
+        self.assertTrue(deploy["steps"][-1]["uses"].startswith(shared_deploy))
+        self.assertFalse(deploy["steps"][-1]["uses"].startswith("actions/deploy-pages@"))
         self.assertFalse(deploy["concurrency"]["cancel-in-progress"])
         release = {
             "tag_name": f"v{VERSION}",
