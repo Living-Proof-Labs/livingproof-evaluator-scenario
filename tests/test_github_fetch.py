@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """One shared fetch for the network-gated tests: token when available, one retry (#48).
 
-The LIVINGPROOF_NETWORK tests (guidelines interface, docs brand lock, and fixture lock hash) fetch
-through ``tests/github_fetch.py``. It sends GITHUB_TOKEN (CI passes github.token) to GitHub hosts only, and retries once on a
-transient network error or HTTP 403/429. A hash mismatch is checked by the caller after the fetch
-and is never retried.
+The shared release interface check fetches through ``tests/github_fetch.py``. It sends GITHUB_TOKEN
+(CI passes github.token) to GitHub hosts only and retries once on a transient network error or
+HTTP 403/429. A mismatch is checked by the caller after the fetch and is never retried.
 """
 
 from __future__ import annotations
@@ -103,15 +102,8 @@ def test_the_token_is_never_sent_to_another_host():
     assert calls[0].get_header("Authorization") is None
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "test_guidelines_pins.py",
-        "test_fall_pass_fixture_lock_network.py",
-    ],
-)
-def test_each_network_test_fetches_through_the_shared_helper(name):
-    text = (TESTS / name).read_text()
+def test_the_release_interface_check_fetches_through_the_shared_helper():
+    text = (TESTS / "test_guidelines_pins.py").read_text()
     assert "from github_fetch import" in text
     assert "urlopen" not in text
 
