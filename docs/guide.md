@@ -131,8 +131,10 @@ uv run --locked python -m livingproof_evaluator_scenario \
   `INCONCLUSIVE`, and unreadable `contacts` leave the wall step `INCONCLUSIVE`.
 - A summary prints a limit with two decimals only when that is its exact value; otherwise it prints every
   digit (`2.605 s`, not `2.60 s`).
-- These two findings (the robot does not fit, the world is unknown) are the only ones this evaluator
-  writes. Every other result has empty `descriptor.findings`.
+- Failing scenario steps add one verdict-tier entry per failed check to `descriptor.findings`
+  (naming the check and its plain-text summary). Beside those failed-step findings, the two pre-check
+  gates (the robot does not fit, the world is unknown) are the only findings this evaluator writes;
+  passing and other inconclusive results leave `descriptor.findings` empty.
 
 ## Grading a run's media
 

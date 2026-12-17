@@ -329,7 +329,7 @@ def _grade_with_context(
         recorded_until=last,
         interval=interval,
     )
-    return steps, [], limits, signals
+    return steps, result.step_findings(steps, trial_id=trial["name"]), limits, signals
 
 
 def grade(

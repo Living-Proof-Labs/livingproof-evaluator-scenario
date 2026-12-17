@@ -12,9 +12,9 @@ accompanying `path-map.svg` file and renders:
 
 1. **Overall scenario summary card** with `Passed`, `Missed`, or `Inconclusive`
    verdict badge, a met/missed/unverified step count tally, and the trial identifier.
-2. **Recorded findings** when pre-check gates refuse grading (for example, when
-   the robot does not fit the scenario bounds or the recorded world checksum cannot
-   be verified).
+2. **Recorded findings** when scenario checks fail or pre-check gates refuse grading
+   (for example, when the robot does not fit the scenario bounds or the recorded world
+   checksum cannot be verified).
 3. **Top-down path map (`path-map.svg`)** drawn directly over the scenario world
    geometry:
    - World floors, walls (highlighted in the failure colour when touched), entrance,

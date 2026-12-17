@@ -334,6 +334,9 @@ def _document(
     result._timestamp(started, "started_at")
     result._timestamp(completed, "completed_at")
     version = result.package_version()
+    resolved_findings = (
+        result.step_findings(steps, trial_id=ident) if findings is None else list(findings)
+    )
     return {
         "format": "livingproof-evaluator-result/1.1.0",
         "evaluator": {
@@ -356,7 +359,7 @@ def _document(
             "purpose": result.PURPOSE,
             "version": version,
             "tier": result.TIER,
-            "findings": list(findings or []),
+            "findings": resolved_findings,
         },
     }
 

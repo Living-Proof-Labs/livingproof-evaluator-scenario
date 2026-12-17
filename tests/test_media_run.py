@@ -131,6 +131,9 @@ def test_a_wall_contact_run_reports_the_contact_from_the_recording(tmp_path) -> 
     assert (
         wall["verdict"] == "FAIL" and "wall-left" in wall["summary"] and "0.13" in wall["summary"]
     )
+    findings = documents[0]["descriptor"]["findings"]
+    assert any(wall["title"] in f["text"] and "wall-left" in f["text"] for f in findings)
+    assert all(f["tier"] == "verdict" and f["reported_by"] == "Scenario" for f in findings)
     assert (out / "media" / "thresholds.json").is_file()
     cited = [i for i in documents[0]["inputs"] if i["role"] == "thresholds"]
     # Beside the observation-graded results' own thresholds.json, not over it.

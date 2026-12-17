@@ -95,6 +95,10 @@ def test_a_recorded_trial_that_touches_a_wall_fails_where_it_did(tmp_path):
     # It stops at 2.6 s, short of the exit and of the 27 s limit: no evidence either way.
     assert steps[EXIT]["verdict"] == "INCONCLUSIVE"
     assert "ends at 2.60 s, before the 27.00 s limit" in steps[EXIT]["summary"]
+    findings = document["descriptor"]["findings"]
+    assert len(findings) == 2
+    assert any(steps[WALL]["title"] in f["text"] and "wall-left" in f["text"] for f in findings)
+    assert any(steps[LATERAL]["title"] in f["text"] and "exceeds" in f["text"] for f in findings)
     assert list(result_validator().iter_errors(document)) == []
 
 
@@ -109,6 +113,14 @@ def test_the_limits_are_the_recorded_parameters_not_re_derived(tmp_path):
     assert steps[EXIT]["summary"] == "exit at 2.24 s > 2.00 s"
     assert steps[LATERAL]["summary"].startswith("lateral 0.00 m > -1.00 m")
     assert steps[FALL]["verdict"] == "FAIL"
+    findings = document["descriptor"]["findings"]
+    assert len(findings) == 3
+    assert any(
+        steps[EXIT]["title"] in f["text"] and "exit at 2.24 s exceeds 2.00 s" in f["text"]
+        for f in findings
+    )
+    assert any(steps[FALL]["title"] in f["text"] and "below" in f["text"] for f in findings)
+    assert list(result_validator().iter_errors(document)) == []
     written = json.loads((out / "thresholds.json").read_text(encoding="utf-8"))["limits"]
     assert written == {
         "exit_segment": 0.75,
