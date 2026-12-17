@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """One ``livingproof-evaluator-result/1.1.0`` document per trial.
 
-The descriptor is this evaluator's own entry. Findings stay empty in this
-slice: a failed trial keeps the assessment sentence on the report, and a
-later issue copies failed-step rationales into ``descriptor.findings``.
+The descriptor is this evaluator's own entry. Failing scenario steps populate
+``descriptor.findings`` with the check name and plain-text summary; passing and
+inconclusive trials leave ``descriptor.findings`` empty.
 
 Each result cites the limits it graded. The citation is a contract input
 reference, ``role`` ``thresholds`` plus a URI and sha256. ``write_run`` writes
@@ -17,6 +17,7 @@ import hashlib
 import importlib.metadata
 import json
 import re
+import unicodedata
 from importlib import resources
 from pathlib import Path
 
@@ -236,6 +237,61 @@ def _step_details_from_check(check: dict | None, item: dict, verdict: str) -> di
     return step_details(time=event_time)
 
 
+_DISALLOWED_PLAIN = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029<>]")
+_MAX_FINDINGS = 50
+_MAX_FINDING_TEXT = 280
+_MAX_TRIAL_TEXT = 40
+
+
+def _plain_text(value: object) -> str:
+    """Normalize text to satisfy the evaluator descriptor ``plain`` string rule."""
+    if not isinstance(value, str):
+        return ""
+    text = value.replace("<=", "≤").replace(">=", "≥")
+    text = text.replace("<", " below ").replace(">", " exceeds ")
+    text = _DISALLOWED_PLAIN.sub(" ", text)
+    text = " ".join(text.split())
+    if not any(not ch.isspace() and unicodedata.category(ch) != "Cf" for ch in text):
+        return ""
+    return text
+
+
+def step_findings(steps: list[dict], *, trial_id: str | None = None) -> list[dict]:
+    """Build contract-valid ``descriptor.findings`` entries from failing steps."""
+    findings: list[dict] = []
+    plain_trial = (
+        _plain_text(_plain_text(trial_id)[:_MAX_TRIAL_TEXT]) if isinstance(trial_id, str) else ""
+    )
+    for step in steps:
+        if not isinstance(step, dict) or step.get("verdict") != "FAIL":
+            continue
+        label = _plain_text(step.get("title")) or _plain_text(step.get("id")) or "Scenario check"
+        summary = _plain_text(step.get("summary"))
+        text = f"{label}: {summary}" if summary else label
+        if len(text) > _MAX_FINDING_TEXT:
+            cut = text[: _MAX_FINDING_TEXT - 3].rstrip()
+            if " " in cut:
+                cut = cut.rsplit(" ", 1)[0].rstrip()
+            text = (cut or text[: _MAX_FINDING_TEXT - 3].rstrip()) + "..."
+        finding: dict = {
+            "text": text,
+            "severity": "Needs attention",
+            "tier": TIER,
+            "reported_by": DISPLAY_NAME,
+        }
+        details = step.get("details")
+        if isinstance(details, dict) and is_finite_number(details.get("time")):
+            time_text = f"{float(details['time']):.2f} s"
+            if len(time_text) <= _MAX_TRIAL_TEXT:
+                finding["time"] = time_text
+        if plain_trial:
+            finding["trial"] = plain_trial
+        findings.append(finding)
+        if len(findings) >= _MAX_FINDINGS:
+            break
+    return findings
+
+
 def trial_result(
     observation: dict,
     thresholds: dict,
@@ -248,7 +304,7 @@ def trial_result(
     world: dict | None = None,
     parameters: dict | None = None,
 ) -> dict:
-    """The result document for one trial. Findings are empty.
+    """The result document for one trial, with findings for any failing step.
 
     ``inputs`` gains the thresholds reference for the limits this call grades.
     A caller-supplied entry with that role is replaced, so the digest is the
@@ -315,7 +371,7 @@ def trial_result(
             "purpose": PURPOSE,
             "version": version,
             "tier": TIER,
-            "findings": [],
+            "findings": step_findings(steps, trial_id=trial_id),
         },
     }
 

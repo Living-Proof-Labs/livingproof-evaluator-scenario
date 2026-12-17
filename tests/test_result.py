@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The per-trial result document: descriptor, icon, and empty findings."""
+"""The per-trial result document: descriptor, icon, and failing-step findings."""
 
 import hashlib
 import json
 from pathlib import Path
+
+from evaluator_contract import result_validator
 
 from livingproof_evaluator_scenario.checks import INSUFFICIENT
 from livingproof_evaluator_scenario.result import (
@@ -12,6 +14,7 @@ from livingproof_evaluator_scenario.result import (
     PURPOSE,
     SHORT_TITLE,
     package_version,
+    step_findings,
     trial_result,
     write_run,
 )
@@ -92,6 +95,7 @@ def test_playground_steps_pass_and_stock_steps_keep_the_failed_checks():
     assert trial["status"] == "PASS"
     assert [step["verdict"] for step in playground["scenario"]["steps"]] == ["PASS"] * 4
     assert playground["scenario"]["trial_id"] == "playground-seed-01"
+    assert playground["descriptor"]["findings"] == []
     stock, failed = _one("stock")
     by_id = {step["id"]: step for step in stock["scenario"]["steps"]}
     stored = {item["evaluator"]: item for item in failed["assessments"]}
@@ -104,7 +108,19 @@ def test_playground_steps_pass_and_stock_steps_keep_the_failed_checks():
         assert step["verdict"] == ("PASS" if stored[ident]["status"] == "PASS" else "FAIL")
         assert isinstance(step.get("title"), str) and step["title"]
         assert isinstance(step.get("description"), str) and step["description"]
-    assert stock["descriptor"]["findings"] == []
+    findings = stock["descriptor"]["findings"]
+    assert len(findings) == len(failed_ids)
+    for ident, finding in zip(failed_ids, findings, strict=True):
+        assert by_id[ident]["title"] in finding["text"]
+        assert finding["tier"] == "verdict"
+        assert finding["reported_by"] == "Scenario"
+        assert finding["trial"] == "stock-seed-01"
+        assert "<" not in finding["text"] and ">" not in finding["text"]
+    # Validate descriptor against the shared contract (version normalized to SemVer if dev).
+    released = json.loads(json.dumps(stock))
+    released["evaluator"]["version"] = "1.0.0"
+    released["descriptor"]["version"] = "1.0.0"
+    assert list(result_validator().iter_errors(released)) == []
 
 
 def test_insufficient_evidence_is_inconclusive_on_the_contract_step():
@@ -118,7 +134,56 @@ def test_insufficient_evidence_is_inconclusive_on_the_contract_step():
         completed_at=WHEN,
     )
     assert [step["verdict"] for step in document["scenario"]["steps"]] == ["INCONCLUSIVE"] * 4
+    assert document["descriptor"]["findings"] == []
     assert INSUFFICIENT == "INSUFFICIENT_EVIDENCE"
+
+
+def test_step_findings_normalizes_angle_brackets_and_truncates_long_text():
+    findings = step_findings(
+        [
+            {"id": "ok", "title": "Passed", "verdict": "PASS", "summary": "all good"},
+            {
+                "id": "exit",
+                "title": "Reaches the exit in time",
+                "verdict": "FAIL",
+                "summary": "exit at 9.50 s > 8.00 s",
+                "details": {"time": 9.5},
+            },
+            {
+                "id": "fall",
+                "title": "Stays upright",
+                "verdict": "FAIL",
+                "summary": "base height 0.30 m < 0.50 m " + ("x" * 300),
+            },
+        ],
+        trial_id="trial<01>",
+    )
+    assert len(findings) == 2
+    assert findings[0]["text"] == "Reaches the exit in time: exit at 9.50 s exceeds 8.00 s"
+    assert findings[0]["time"] == "9.50 s"
+    assert findings[0]["trial"] == "trial below 01 exceeds"
+    assert "<" not in findings[1]["text"] and ">" not in findings[1]["text"]
+    assert len(findings[1]["text"]) <= 280
+    assert findings[1]["text"].endswith("...")
+    assert "x" not in findings[1]["text"]
+
+    # Cf-only prefix before visible character must not emit a Cf-only trial field after slicing.
+    cf_only = step_findings(
+        [{"verdict": "FAIL", "summary": ""}],
+        trial_id=("\u200b" * 45) + "trial",
+    )
+    assert cf_only == [
+        {
+            "text": "Scenario check",
+            "severity": "Needs attention",
+            "tier": "verdict",
+            "reported_by": "Scenario",
+        }
+    ]
+
+    # At most 50 findings are emitted (descriptor schema maxItems=50).
+    capped = step_findings([{"id": f"s{i}", "verdict": "FAIL"} for i in range(60)])
+    assert len(capped) == 50
 
 
 def test_write_run_stores_one_file_per_trial(tmp_path):

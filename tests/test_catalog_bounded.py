@@ -146,7 +146,13 @@ def test_a_bounded_trial_that_touches_a_wall_fails_on_the_bounded_world(tmp_path
         WALL: "FAIL",
         FALL: "PASS",
     }
-    assert document["descriptor"]["findings"] == []
+    findings = document["descriptor"]["findings"]
+    assert [f["text"] for f in findings] == [
+        "Stays near the route: lateral 0.49 m exceeds 0.49 m at 0.52 s",
+        "Keeps clear of the walls: wall contact with wall-left at 0.68 s, depth 0.00 m (and 19 more)",
+    ]
+    assert all(f["tier"] == "verdict" and f["trial"] == "into-wall" for f in findings)
+    assert list(result_validator().iter_errors(document)) == []
 
 
 @pytest.mark.parametrize("missing", ["worlds", "both"])
