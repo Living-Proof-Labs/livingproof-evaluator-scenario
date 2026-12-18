@@ -271,6 +271,7 @@ jobs:
         uses: Living-Proof-Labs/livingproof/.github/actions/system-test@d287d78d63def963a1730733ab11e36578b9f92e # v17.3.3
         with:
           step: load-image
+          image-ref: ghcr.io/living-proof-labs/livingproof:17.3.3@sha256:cae9d26bf9205b892cfc9aaad76d93997c9c0a1ad163c6a9ebe2e66e010a28ad
       - name: Install candidate evaluator and livingproof-worlds into runtime image
         id: prep
         env:
