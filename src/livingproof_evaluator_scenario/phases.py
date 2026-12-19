@@ -302,6 +302,8 @@ def evaluate_phases(
     last_reached_region: dict | None = None
     last_phase_kind: str | None = None
     chain_state = "ok"  # "ok", "failed", or "unevaluated"
+    failed_phase_idx: int | None = None
+    diagnostic_turn_region: dict | None = None
     last_time: float | None = None
 
     for p_idx, phase in enumerate(phases):
@@ -406,7 +408,7 @@ def evaluate_phases(
                     "time": None,
                 }
                 continue
-            # Bound tracking before the robot enters a subsequent target region so brief dips
+            # Bound tracking before the robot enters any subsequent target region so brief dips
             # out of turn-region and re-entries keep the original entry heading baseline.
             next_region_idx = len(base_rows)
             for later in phases[p_idx + 1 :]:
@@ -421,8 +423,7 @@ def evaluate_phases(
                         None,
                     )
                     if first_later is not None:
-                        next_region_idx = first_later
-                        break
+                        next_region_idx = min(next_region_idx, first_later)
             visit_indices = [
                 i
                 for i in range(entry, next_region_idx)
@@ -475,6 +476,8 @@ def evaluate_phases(
                 }
             else:
                 chain_state = "failed"
+                failed_phase_idx = p_idx
+                diagnostic_turn_region = region
                 delta_mag = abs(final_delta)
                 only_angle_fail = abs(abs(final_delta) - target_delta) > tol and (
                     direction == "either"
@@ -552,9 +555,19 @@ def evaluate_phases(
                 results[pid] = _prior_unusable_result(pid)
                 continue
             if chain_state == "failed":
-                # If turnaround failed (e.g., returned backward without turning), measure from
-                # leaving the last reached region to return-region entry for honest diagnostics.
-                prev_entry = last_reached_idx
+                # Only immediately after a turn-in-region that entered last_reached_region and
+                # failed (e.g., returned backward without turning), measure from leaving that
+                # region to entering this distinct phase region for honest diagnostics. Never
+                # reuse a stale region across later return-to-region phases or reach-region fails.
+                can_diagnose = (
+                    failed_phase_idx is not None
+                    and p_idx == failed_phase_idx + 1
+                    and diagnostic_turn_region is not None
+                    and diagnostic_turn_region is last_reached_region
+                    and diagnostic_turn_region != region
+                    and last_reached_idx is not None
+                )
+                prev_entry = last_reached_idx if can_diagnose else None
                 found = (
                     next(
                         (
