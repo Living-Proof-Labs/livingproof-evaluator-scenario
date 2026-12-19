@@ -80,11 +80,9 @@ def step_copy(
             if isinstance(phases, list)
             else 0
         )
-        phase_label = (
-            phase_id.strip()
-            if (return_phase_count > 1 and isinstance(phase_id, str) and phase_id.strip())
-            else None
-        )
+        phase_label = None
+        if return_phase_count > 1 and isinstance(phase_id, str) and phase_id.strip():
+            phase_label = phase_id.strip()
         title = (
             f"Moves in the required direction ({phase_label})"
             if phase_label is not None
@@ -104,15 +102,16 @@ def step_copy(
         leg_text = f"during phase {phase_label}" if phase_label is not None else "on the return leg"
         if has_limit:
             desc = (
-                f"Checks that net body-relative travel fraction reaches at least "
+                "Checks that net body-relative travel fraction reaches at least "
                 f"{limit_text(float(limit_val))} {leg_text}"
             )
-        else:
+        elif phase_label is not None:
             desc = (
-                f"Checks that the robot moves using the required body-relative motion mode {leg_text}"
-                if phase_label is not None
-                else "Checks that the robot returns using the required body-relative motion mode"
+                "Checks that the robot moves using the required body-relative motion mode "
+                f"{leg_text}"
             )
+        else:
+            desc = "Checks that the robot returns using the required body-relative motion mode"
         if has_heading_check:
             if heading_limit_val is not None:
                 desc += (

@@ -104,7 +104,7 @@ def _make_corner_round_trip(
         return obs
 
     if skip_outbound_corner:
-        # Synthetic invalid trace that bypasses the corner region going out, then visits it returning.
+        # Synthetic invalid trace: bypasses corner outbound, then visits it returning.
         push(-2.5, 0.0, 0.78, 0.0)
         for i in range(1, 11):
             push(-2.5 + 0.1 * i, 0.9, 0.78, 0.0)  # stays above y=0.75
@@ -329,9 +329,7 @@ def test_wrong_turn_location_and_backward_or_sideways_return(tmp_path):
     assert steps["return-corner-forward-travel"]["verdict"] == "FAIL"
     assert "forward motion fraction" in steps["return-corner-forward-travel"]["summary"]
     assert steps["return-forward-travel"]["verdict"] == "FAIL"
-    assert (
-        steps["return-forward-travel"]["summary"] == "prior phase did not complete before return"
-    )
+    assert steps["return-forward-travel"]["summary"] == "prior phase did not complete before return"
     assert steps["round-trip-completed"]["verdict"] == "FAIL"
 
     _, steps, _ = _grade(
@@ -341,9 +339,7 @@ def test_wrong_turn_location_and_backward_or_sideways_return(tmp_path):
     assert steps["return-corner-forward-travel"]["verdict"] == "FAIL"
     assert "forward motion fraction" in steps["return-corner-forward-travel"]["summary"]
     assert steps["return-forward-travel"]["verdict"] == "FAIL"
-    assert (
-        steps["return-forward-travel"]["summary"] == "prior phase did not complete before return"
-    )
+    assert steps["return-forward-travel"]["summary"] == "prior phase did not complete before return"
     assert steps["round-trip-completed"]["verdict"] == "FAIL"
 
     _, steps, _ = _grade(
@@ -417,9 +413,7 @@ def test_failed_chain_does_not_reuse_stale_region_or_skip_earlier_region(tmp_pat
     assert steps["return-corner-forward-travel"]["verdict"] == "FAIL"
     assert "forward motion fraction" in steps["return-corner-forward-travel"]["summary"]
     assert steps["return-forward-travel"]["verdict"] == "FAIL"
-    assert (
-        steps["return-forward-travel"]["summary"] == "prior phase did not complete before return"
-    )
+    assert steps["return-forward-travel"]["summary"] == "prior phase did not complete before return"
 
     # Case 3: leave turn-region facing +90, visit return-region first (bypassing corner) to turn
     # 180 deg, re-enter turn-region facing -90, then visit corner and return-region.
