@@ -128,9 +128,26 @@ def _make_corner_backward_round_trip(
         return obs
 
     if dip_in_far_region:
-        # Step briefly out south of y=1.5 and back inside before beginning the return leg.
-        push(0.0, 1.4, 0.78, 90.0)
-        push(0.0, 1.6, 0.78, 90.0)
+        # Back down to the far-region boundary (y=1.5), dip slightly outside (y=1.45),
+        # re-enter (y=1.5), then continue smoothly backward without jumping forward.
+        for i in range(1, 5):
+            push(0.0, 2.5 - 0.25 * i, 0.78, 90.0)
+        push(0.0, 1.45, 0.78, 90.0)
+        push(0.0, 1.5, 0.78, 90.0)
+        for i in range(1, 4):
+            push(0.0, 1.5 - 0.25 * i, 0.78, 90.0)
+        steps = 12
+        for k in range(1, steps + 1):
+            theta = (math.pi / 2.0) * (k / steps)
+            x = -0.75 + 0.75 * math.cos(theta)
+            y = 0.75 - 0.75 * math.sin(theta)
+            yaw = 90.0 - math.degrees(theta)
+            push(x, y, 0.78, yaw)
+        for i in range(1, 8):
+            push(-0.75 - 0.25 * i, 0.0, 0.78, 0.0)
+        while t <= max_time:
+            push(-2.5, 0.0, 0.78, 0.0)
+        return obs
 
     if return_mode == "turnaround_forward":
         # Turn 180 deg in far-region (+90 -> -90), walk forward south, turn right to west, walk forward.
@@ -152,6 +169,25 @@ def _make_corner_backward_round_trip(
             push(0.0, 2.5, 0.78, 90.0 + 45.0 * s)
         for s in range(1, 5):
             push(0.0, 2.5, 0.78, -90.0 - 45.0 * s)
+        return_mode = "arc"
+
+    if return_mode == "early_arc":
+        # Realistic early-steering smooth arc of radius 1.0 m centered at (-1.0, 1.0)
+        # starting at y=1.0 (before corner entry at y=0.75) with gentle steering.
+        for i in range(1, 7):
+            push(0.0, 2.5 - 0.25 * i, 0.78, 90.0)
+        steps = 16
+        for k in range(1, steps + 1):
+            theta = (math.pi / 2.0) * (k / steps)
+            x = -1.0 + 1.0 * math.cos(theta)
+            y = 1.0 - 1.0 * math.sin(theta)
+            yaw = 90.0 - math.degrees(theta)
+            push(x, y, 0.78, yaw)
+        for i in range(1, 7):
+            push(-1.0 - 0.25 * i, 0.0, 0.78, 0.0)
+        while t <= max_time:
+            push(-2.5, 0.0, 0.78, 0.0)
+        return obs
 
     if return_mode == "arc":
         # Straight backward down north arm to bend entry (0, 0.75) facing north (+90 deg).
@@ -170,8 +206,31 @@ def _make_corner_backward_round_trip(
             x = -0.75 - 0.25 * i
             y = 0.6 if (drift_on_return and i == 4) else 0.0
             z = 0.35 if (fall_on_return and i == 4) else 0.78
-            contacts = ["wall-inner-first"] if (wall_on_return and i == 4) else None
+            contacts = (
+                [{"geom_a": "robot_foot", "geom_b": "wall-inner-first", "depth": 0.02}]
+                if (wall_on_return and i == 4)
+                else None
+            )
             push(x, y, z, 0.0, contacts)
+        while t <= max_time:
+            push(-2.5, 0.0, 0.78, 0.0)
+        return obs
+
+    if return_mode == "dip_corner_spin":
+        # Enter corner at (0, 0.75), dip briefly out north (0, 0.9), spin 180 deg, spin back, finish.
+        for i in range(1, 8):
+            push(0.0, 2.5 - 0.25 * i, 0.78, 90.0)
+        push(0.0, 0.9, 0.78, 90.0)
+        for s in range(1, 5):
+            push(0.0, 0.9, 0.78, 90.0 - 45.0 * s)
+        for s in range(1, 5):
+            push(0.0, 0.9, 0.78, -90.0 + 45.0 * s)
+        for i in range(1, 4):
+            push(0.0, 0.75 - 0.25 * i, 0.78, 90.0)
+        for s in range(1, 4):
+            push(0.0, 0.0, 0.78, 90.0 - 30.0 * s)
+        for i in range(1, 11):
+            push(-0.25 * i, 0.0, 0.78, 0.0)
         while t <= max_time:
             push(-2.5, 0.0, 0.78, 0.0)
         return obs
@@ -267,7 +326,7 @@ def _grade(observations: list[dict], tmp_path: Path, *, manifest_override=None, 
 
 
 def test_clean_arc_and_sharp_corner_backward_returns_pass(tmp_path):
-    for mode in ("arc", "sharp"):
+    for mode in ("arc", "early_arc", "sharp"):
         _, steps, svg = _grade(
             _make_corner_backward_round_trip(return_mode=mode),
             tmp_path / mode,
@@ -306,7 +365,10 @@ def test_skipping_phases_and_premature_completion_fail(tmp_path):
     assert steps["return-corner-backward-travel"]["verdict"] == "FAIL"
     assert steps["round-trip-completed"]["verdict"] == "FAIL"
 
-    _, steps, _ = _grade(_make_corner_backward_round_trip(stop_in_corner=True), tmp_path / "stop")
+    _, steps, _ = _grade(
+        _make_corner_backward_round_trip(return_mode="sharp", stop_in_corner=True),
+        tmp_path / "stop",
+    )
     assert steps["return-corner-backward-travel"]["verdict"] == "PASS"
     assert steps["return-backward-travel"]["verdict"] == "FAIL"
     assert steps["round-trip-completed"]["verdict"] == "FAIL"
@@ -342,21 +404,32 @@ def test_turnaround_spin_sideways_and_forward_west_fail(tmp_path):
     assert steps["round-trip-completed"]["verdict"] == "FAIL"
 
     _, steps, _ = _grade(
-        _make_corner_backward_round_trip(spin_in_corner=True), tmp_path / "spin_corner"
+        _make_corner_backward_round_trip(return_mode="dip_corner_spin"),
+        tmp_path / "dip_corner_spin",
     )
     assert steps["return-corner-backward-travel"]["verdict"] == "PASS"
     assert steps["return-backward-travel"]["verdict"] == "FAIL"
     assert "heading deviated 180.0 deg" in steps["return-backward-travel"]["summary"]
 
     _, steps, _ = _grade(
-        _make_corner_backward_round_trip(wrong_way_bend_spin=True), tmp_path / "wrong_spin"
+        _make_corner_backward_round_trip(return_mode="sharp", spin_in_corner=True),
+        tmp_path / "spin_corner",
+    )
+    assert steps["return-corner-backward-travel"]["verdict"] == "PASS"
+    assert steps["return-backward-travel"]["verdict"] == "FAIL"
+    assert "heading deviated 180.0 deg" in steps["return-backward-travel"]["summary"]
+
+    _, steps, _ = _grade(
+        _make_corner_backward_round_trip(return_mode="sharp", wrong_way_bend_spin=True),
+        tmp_path / "wrong_spin",
     )
     assert steps["return-corner-backward-travel"]["verdict"] == "PASS"
     assert steps["return-backward-travel"]["verdict"] == "FAIL"
     assert "heading deviated 270.0 deg" in steps["return-backward-travel"]["summary"]
 
     _, steps, _ = _grade(
-        _make_corner_backward_round_trip(turn_forward_on_west=True), tmp_path / "fwd_west"
+        _make_corner_backward_round_trip(return_mode="sharp", turn_forward_on_west=True),
+        tmp_path / "fwd_west",
     )
     assert steps["return-corner-backward-travel"]["verdict"] == "PASS"
     assert steps["return-backward-travel"]["verdict"] == "FAIL"
@@ -385,7 +458,7 @@ def test_safety_missing_orientation_and_early_end(tmp_path):
     assert steps["round-trip-completed"]["verdict"] == "INCONCLUSIVE"
 
 
-def test_step_metadata_and_missing_bend_heading_limit(tmp_path):
+def test_step_metadata_and_missing_heading_limits(tmp_path):
     limits = MANIFEST["parameters"]
     by_eval = {c["evaluator"]: c for c in PARAMETERS["checks"]}
     t1, d1 = step_metadata.step_copy(
@@ -409,6 +482,17 @@ def test_step_metadata_and_missing_bend_heading_limit(tmp_path):
         _make_corner_backward_round_trip(), tmp_path / "no_fit", manifest_override=bad_manifest
     )
     assert all(s["verdict"] == "INCONCLUSIVE" for s in steps.values())
+
+    missing_straight = copy.deepcopy(MANIFEST)
+    del missing_straight["parameters"]["heading_tolerance_deg"]
+    _, steps, _ = _grade(
+        _make_corner_backward_round_trip(),
+        tmp_path / "no_straight_tol",
+        manifest_override=missing_straight,
+    )
+    assert steps["return-corner-backward-travel"]["verdict"] == "NOT_EVALUATED"
+    assert steps["return-backward-travel"]["verdict"] == "INCONCLUSIVE"
+    assert steps["round-trip-completed"]["verdict"] == "NOT_EVALUATED"
 
     missing_manifest = copy.deepcopy(MANIFEST)
     del missing_manifest["parameters"]["bend_heading_tolerance_deg"]
