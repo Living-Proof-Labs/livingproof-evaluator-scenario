@@ -20,8 +20,8 @@ WORLD = json.loads(
 )
 PARAMETERS = json.loads((FIXTURES / "parameters.json").read_text("utf-8"))
 MANIFEST = {
-    "scenario": "walk-hallway-backward-return@0.1.0",
-    "world": {"id": "hallway-open", "version": "0.2.0", "sha256": "0" * 64},
+    "scenario": "backward-return-scenario@0.1.0",
+    "world": {"id": "straight-world", "version": "0.2.0", "sha256": "0" * 64},
     "trial": {
         "name": "backward-return-test",
         "path": "trials/t.json",
