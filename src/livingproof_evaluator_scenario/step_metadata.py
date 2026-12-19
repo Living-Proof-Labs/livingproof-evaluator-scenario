@@ -71,11 +71,25 @@ def step_copy(
         return title, desc
 
     if measure == "phase-motion-mode":
-        title = "Returns in the required direction"
         has_heading_check = False
         heading_limit_val = None
         phase_id = check.get("phase") if isinstance(check, dict) else None
         phases = (document or {}).get("phases") if isinstance(document, dict) else None
+        return_phase_count = (
+            sum(1 for p in phases if isinstance(p, dict) and p.get("kind") == "return-to-region")
+            if isinstance(phases, list)
+            else 0
+        )
+        phase_label = (
+            phase_id.strip()
+            if (return_phase_count > 1 and isinstance(phase_id, str) and phase_id.strip())
+            else None
+        )
+        title = (
+            f"Moves in the required direction ({phase_label})"
+            if phase_label is not None
+            else "Returns in the required direction"
+        )
         if isinstance(phases, list) and isinstance(phase_id, str):
             phase = next(
                 (p for p in phases if isinstance(p, dict) and p.get("id") == phase_id), None
@@ -87,13 +101,18 @@ def step_copy(
                     candidate = limits.get(heading_key)
                     if is_finite_number(candidate) and float(candidate) > 0:
                         heading_limit_val = float(candidate)
+        leg_text = f"during phase {phase_label}" if phase_label is not None else "on the return leg"
         if has_limit:
             desc = (
                 f"Checks that net body-relative travel fraction reaches at least "
-                f"{limit_text(float(limit_val))} on the return leg"
+                f"{limit_text(float(limit_val))} {leg_text}"
             )
         else:
-            desc = "Checks that the robot returns using the required body-relative motion mode"
+            desc = (
+                f"Checks that the robot moves using the required body-relative motion mode {leg_text}"
+                if phase_label is not None
+                else "Checks that the robot returns using the required body-relative motion mode"
+            )
         if has_heading_check:
             if heading_limit_val is not None:
                 desc += (
