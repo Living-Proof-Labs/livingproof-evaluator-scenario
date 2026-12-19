@@ -201,7 +201,7 @@ jobs:
     name: system-test
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
-    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@8b228bb52c6b4cba2661a7469704c90bc57b3671 # v17.4.1
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@bf9ad0374a00eaef7afe59c20bbcd594a9645878 # v17.5.0
     permissions:
       contents: read
       actions: read
@@ -268,7 +268,7 @@ jobs:
           printf '%s  %s\n' "$WHEEL_SHA256" "$WHEEL" | sha256sum --strict -c -
       - name: Load pinned Living Proof runtime image
         id: load
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@8b228bb52c6b4cba2661a7469704c90bc57b3671 # v17.4.1
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@bf9ad0374a00eaef7afe59c20bbcd594a9645878 # v17.5.0
         with:
           step: load-image
           image-ref: ghcr.io/living-proof-labs/livingproof:17.3.3@sha256:cae9d26bf9205b892cfc9aaad76d93997c9c0a1ad163c6a9ebe2e66e010a28ad
@@ -309,7 +309,7 @@ jobs:
           docker rm -f "$cid" >/dev/null
           echo "image=${TARGET_IMAGE}" >> "$GITHUB_OUTPUT"
       - name: Put tested image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@8b228bb52c6b4cba2661a7469704c90bc57b3671 # v17.4.1
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@bf9ad0374a00eaef7afe59c20bbcd594a9645878 # v17.5.0
         with:
           step: setup-shim
           image: ${{ steps.prep.outputs.image }}
