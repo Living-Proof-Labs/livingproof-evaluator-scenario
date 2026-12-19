@@ -217,6 +217,19 @@ def _stay_end(base_rows: list[dict], start: int, region: dict, limit_idx: int) -
     return end
 
 
+def _max_heading_deviation(unwrapped: list[float], i_start: int, i_end: int) -> tuple[float, int]:
+    """Return ``(max_abs_deviation_deg, worst_index)`` relative to ``unwrapped[i_start]``."""
+    ref_yaw = unwrapped[i_start]
+    max_dev = 0.0
+    worst_idx = i_start
+    for k in range(i_start + 1, i_end + 1):
+        dev = abs(unwrapped[k] - ref_yaw)
+        if dev > max_dev:
+            max_dev = dev
+            worst_idx = k
+    return max_dev, worst_idx
+
+
 def _missing_result(limit_name: str) -> dict:
     return {
         "verdict": NOT_EVALUATED,
@@ -487,17 +500,33 @@ def evaluate_phases(
                 }
         elif kind == "return-to-region":
             mode = str(phase["motion_mode"])
-            if phase["fraction_limit"] not in limits or phase["deadband_limit"] not in limits:
-                missing_name = (
-                    phase["fraction_limit"]
-                    if phase["fraction_limit"] not in limits
-                    else phase["deadband_limit"]
-                )
+            heading_tol_key: str | None = None
+            if "heading_tolerance_limit" in phase:
+                raw_key = phase["heading_tolerance_limit"]
+                if not isinstance(raw_key, str) or not raw_key:
+                    raise EvaluationError(
+                        f"ERROR: phase {pid!r} heading_tolerance_limit must be a non-empty string."
+                    )
+                heading_tol_key = raw_key
+            required_limits = [phase["fraction_limit"], phase["deadband_limit"]]
+            if heading_tol_key is not None:
+                required_limits.append(heading_tol_key)
+            missing_name = next((name for name in required_limits if name not in limits), None)
+            if missing_name is not None:
                 chain_state = "unevaluated"
                 results[pid] = _missing_result(missing_name)
                 continue
             min_fraction = float(limits[phase["fraction_limit"]])
             deadband = float(limits[phase["deadband_limit"]])
+            heading_tol: float | None = None
+            if heading_tol_key is not None:
+                raw_heading_tol = limits[heading_tol_key]
+                if not is_finite_number(raw_heading_tol) or float(raw_heading_tol) <= 0:
+                    raise EvaluationError(
+                        f"ERROR: phase {pid!r} limit {heading_tol_key!r} must be a finite "
+                        f"positive number, got {raw_heading_tol!r}."
+                    )
+                heading_tol = float(raw_heading_tol)
             if orient_err is not None:
                 chain_state = "unevaluated"
                 results[pid] = {
@@ -506,7 +535,11 @@ def evaluate_phases(
                     "time": None,
                 }
                 continue
-            if orientation_problem is not None or orientation_rows is None:
+            if (
+                orientation_problem is not None
+                or orientation_rows is None
+                or (heading_tol is not None and unwrapped is None)
+            ):
                 chain_state = "unevaluated"
                 results[pid] = {
                     "verdict": INCONCLUSIVE,
@@ -591,11 +624,27 @@ def evaluate_phases(
             ratio, _, total_path = _motion_ratio(
                 base_rows, orientation_rows, measure_start, found, mode, deadband
             )
+            max_dev = 0.0
+            worst_idx = cursor
+            heading_exceeded = False
+            if heading_tol is not None:
+                assert unwrapped is not None
+                max_dev, worst_idx = _max_heading_deviation(unwrapped, cursor, found)
+                heading_exceeded = max_dev > heading_tol
+            heading_suffix = (
+                f"; heading deviated {max_dev:.1f} deg > {limit_text(heading_tol)} deg "
+                "from phase-start heading"
+                if (heading_exceeded and heading_tol is not None)
+                else ""
+            )
             if ratio is None:
                 chain_state = "failed"
                 results[pid] = {
                     "verdict": FAIL,
-                    "summary": f"no measurable {mode} motion while returning to {phase['region']}",
+                    "summary": (
+                        f"no measurable {mode} motion while returning to "
+                        f"{phase['region']}{heading_suffix}"
+                    ),
                     "time": base_rows[found]["t"],
                 }
             elif ratio < min_fraction:
@@ -604,7 +653,7 @@ def evaluate_phases(
                     "verdict": FAIL,
                     "summary": (
                         f"{mode} motion fraction {ratio:.2f} < {limit_text(min_fraction)} "
-                        f"over {total_path:.2f} m returning to {phase['region']}"
+                        f"over {total_path:.2f} m returning to {phase['region']}{heading_suffix}"
                     ),
                     "time": base_rows[found]["t"],
                     "details": step_details(
@@ -615,15 +664,39 @@ def evaluate_phases(
                         time=base_rows[found]["t"],
                     ),
                 }
+            elif heading_exceeded and heading_tol is not None:
+                chain_state = "failed"
+                worst_time = base_rows[worst_idx]["t"]
+                results[pid] = {
+                    "verdict": FAIL,
+                    "summary": (
+                        f"heading deviated {max_dev:.1f} deg > {limit_text(heading_tol)} deg "
+                        f"from phase-start heading returning to {phase['region']}"
+                    ),
+                    "time": worst_time,
+                    "details": step_details(
+                        observed=round(max_dev, 4),
+                        threshold=heading_tol,
+                        margin=round(heading_tol - max_dev, 4),
+                        unit="deg",
+                        time=worst_time,
+                    ),
+                }
             else:
                 cursor = found
                 last_phase_kind = kind
                 last_time = base_rows[found]["t"]
+                heading_note = (
+                    f" (max heading deviation {max_dev:.1f} deg <= {limit_text(heading_tol)} deg)"
+                    if heading_tol is not None
+                    else ""
+                )
                 results[pid] = {
                     "verdict": PASS,
                     "summary": (
                         f"{mode} motion fraction {ratio:.2f} >= {limit_text(min_fraction)} "
-                        f"over {total_path:.2f} m, returned to {phase['region']} at {last_time:.2f} s"
+                        f"over {total_path:.2f} m{heading_note}, "
+                        f"returned to {phase['region']} at {last_time:.2f} s"
                     ),
                     "time": last_time,
                     "details": step_details(
