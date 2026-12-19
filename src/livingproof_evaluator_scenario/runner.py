@@ -435,15 +435,90 @@ def grade_signals(
     ``signals`` maps an observable to its :class:`_Signal`; a missing one is unbound, with the
     reason ``unbound`` gives. ``limits`` are resolved, and ``missing`` names the ones that could not be.
     """
+    from livingproof_evaluator_scenario import phases as phase_checks
+
     route, exit_place = route_and_exit
     by_name = {check["evaluator"]: check for check in document["checks"]}
     rules = {name: check["fail_when"] for name, check in by_name.items()}
     needs = {check["evaluator"]: check.get("limit") for check in document["checks"]}
+    phase_state = None
+    has_phase_checks = any(
+        isinstance(c, dict) and c.get("measure") in phase_checks.PHASE_RULES
+        for c in document["checks"]
+    )
+    if has_phase_checks:
+        base_sig = signals.get("base")
+        blocked_base = _unusable("base", base_sig, unbound)
+        if blocked_base is None and base_sig is not None:
+            phase_state = phase_checks.evaluate_phases(
+                document, base_sig.rows, signals.get("base_orientation"), limits
+            )
     results = []
     for step in steps if steps is not None else list(rules):
         check = by_name.get(step)
         title, description = step_copy(check, step, document, limits)
         rule = rules.get(step)
+        measure = check.get("measure") if isinstance(check, dict) else None
+        if measure in phase_checks.PHASE_RULES:
+            if rule != phase_checks.PHASE_RULES[measure]:
+                results.append(
+                    {
+                        "id": step,
+                        "title": title,
+                        "description": description,
+                        "verdict": NOT_EVALUATED,
+                        "summary": f"step {step!r} pairs measure {measure!r} with unsupported rule {rule!r}",
+                        "reason": "unknown_step",
+                    }
+                )
+                continue
+            if missing and needs.get(step) in missing:
+                limit_name = needs[step]
+                results.append(
+                    {
+                        "id": step,
+                        "title": title,
+                        "description": description,
+                        "verdict": NOT_EVALUATED,
+                        "summary": f"the run manifest does not give {limit_name} ({missing[limit_name]}), "
+                        "so the step was not evaluated",
+                        "reason": MISSING_THRESHOLD,
+                    }
+                )
+                continue
+            blocked = _unusable("base", signals.get("base"), unbound)
+            if blocked is not None:
+                verdict, summary, reason = blocked
+                details = None
+            elif phase_state is None:
+                verdict, summary, reason, details = (
+                    INCONCLUSIVE,
+                    "phase checks could not be evaluated",
+                    None,
+                    None,
+                )
+            else:
+                verdict, summary, details, reason = phase_checks.grade_phase_check(
+                    check,
+                    phase_state,
+                    limits,
+                    recorded_until=recorded_until,
+                    interval=interval,
+                    covers_limit=covers_limit,
+                )
+            item: dict = {
+                "id": step,
+                "title": title,
+                "description": description,
+                "verdict": verdict,
+                "summary": summary,
+            }
+            if details is not None:
+                item["details"] = details
+            if reason:
+                item["reason"] = reason
+            results.append(item)
+            continue
         if rule not in RULE_OBSERVABLE:
             results.append(
                 {
@@ -492,7 +567,7 @@ def grade_signals(
                 )
             else:
                 verdict, summary, details = _fall(signal, limits)
-        item: dict = {
+        item = {
             "id": step,
             "title": title,
             "description": description,

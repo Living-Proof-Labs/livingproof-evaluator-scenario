@@ -190,8 +190,10 @@ def _extract_world(world: dict, parameters: dict | None) -> dict:
                 pts.append((float(pt[0]), float(pt[1])))
         return pts if len(pts) == 2 else None
 
-    exit_name = param_places.get("exit") or "exit"
-    exit_seg = _segment(exit_name)
+    has_exit_place = "exit" in param_places and param_places.get("exit") is not None
+    has_phases = isinstance((parameters or {}).get("phases"), list)
+    exit_name = param_places.get("exit") if has_exit_place else (None if has_phases else "exit")
+    exit_seg = _segment(exit_name) if isinstance(exit_name, str) else None
     entrance_name: object = "entrance"
     traversals = world.get("traversals") if isinstance(world, dict) else None
     if isinstance(traversals, list):
@@ -214,6 +216,28 @@ def _extract_world(world: dict, parameters: dict | None) -> dict:
         place = places_by_name.get(name) if isinstance(name, str) else None
         if isinstance(place, dict) and place.get("type") == "region":
             xr, yr = place.get("x"), place.get("y")
+            if (
+                isinstance(xr, list)
+                and len(xr) == 2
+                and isinstance(yr, list)
+                and len(yr) == 2
+                and all(is_finite_number(v) for v in (*xr, *yr))
+            ):
+                through_regions.append(
+                    (
+                        str(name),
+                        float(min(xr[0], xr[1])),
+                        float(max(xr[0], xr[1])),
+                        float(min(yr[0], yr[1])),
+                        float(max(yr[0], yr[1])),
+                    )
+                )
+    seen_regions = {entry[0] for entry in through_regions}
+    if isinstance((parameters or {}).get("regions"), dict):
+        for name, region in parameters["regions"].items():
+            if not isinstance(region, dict) or str(name) in seen_regions:
+                continue
+            xr, yr = region.get("x"), region.get("y")
             if (
                 isinstance(xr, list)
                 and len(xr) == 2
@@ -502,7 +526,11 @@ def build_path_map(
     if missed_items:
         badge_entry = ("Missed #", _color("--fail"), "badge")
     elif all_passed:
-        badge_entry = ("Exit pass", _color("--pass"), "badge")
+        badge_entry = (
+            ("Exit pass" if geo["exit"] else "All pass"),
+            _color("--pass"),
+            "badge",
+        )
     else:
         badge_entry = ("Unverified", _color("--inconclusive"), "badge")
 
@@ -700,16 +728,21 @@ def build_path_map(
     # 8. Passing exit tick OR failing numbered markers + departure callout
     if all_passed:
         exit_t = end_t
-        if exit_step and isinstance(exit_step.get("details"), dict):
-            et = exit_step["details"].get("time")
+        done_step = exit_step or next(
+            (s for s in steps if s.get("id", "").endswith("completed")),
+            None,
+        )
+        if done_step and isinstance(done_step.get("details"), dict):
+            et = done_step["details"].get("time")
             if is_finite_number(et):
                 exit_t = float(et)
         ex, ey = _interpolate_xy(valid, exit_t)
         esx, esy = clamp_pt(ex, ey)
+        done_label = "Passed exit" if geo["exit"] else "Completed"
         parts.append(
             f'<circle cx="{esx:.1f}" cy="{esy:.1f}" r="10" '
             f'fill="{_color("--pass")}" stroke="{_color("--surface")}" stroke-width="2">'
-            f"<title>Passed exit at {exit_t:.2f} s</title></circle>"
+            f"<title>{done_label} at {exit_t:.2f} s</title></circle>"
         )
         parts.append(
             f'<path d="M {esx - 4.5:.1f} {esy + 0.3:.1f} L {esx - 1.2:.1f} {esy + 3.8:.1f} '

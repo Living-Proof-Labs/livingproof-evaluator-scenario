@@ -135,11 +135,27 @@ def _touches(observation, walls) -> dict[str, float] | None:
     return touched
 
 
+def _quaternion(observation):
+    from livingproof_evaluator_scenario.phases import normalize_quaternion
+
+    values = observation.get("values") if isinstance(observation, dict) else None
+    pose = values.get("base_pose") if isinstance(values, dict) else None
+    time = observation.get("time_s") if isinstance(observation, dict) else None
+    raw = pose.get("quaternion") if isinstance(pose, dict) else None
+    if not _num(time):
+        return None
+    quat = normalize_quaternion(raw)
+    if quat is None:
+        return None
+    return time, quat
+
+
 def read_signals(observations: list, walls: tuple[str, ...] | None) -> dict:
     """The observables the steps read, from the verifier's per-tick observations."""
     base = runner._Signal(SOURCE)
     height = runner._Signal(SOURCE)
     contact = runner._Signal(SOURCE)
+    orientation = runner._Signal(SOURCE)
     for observation in observations:
         found = _position(observation)
         if found is None:
@@ -151,11 +167,24 @@ def read_signals(observations: list, walls: tuple[str, ...] | None) -> dict:
         time, (x, y, z) = found
         base.rows.append({"t": time, "x": x, "y": y})
         height.rows.append({"t": time, "z": z})
+    for observation in observations:
+        qfound = _quaternion(observation)
+        if qfound is None:
+            orientation.problem = "an observation has no finite non-zero base_pose.quaternion"
+            orientation.rows = []
+            break
+        time, (qw, qx, qy, qz) = qfound
+        orientation.rows.append({"t": time, "w": qw, "x": qx, "y": qy, "z": qz})
     if walls is None:
         contact.problem = "the trial's world is unknown, so its walls are not named"
     else:
         _contacts(observations, walls, contact)
-    return {"base": base, "base_height": height, "body_contact": contact}
+    return {
+        "base": base,
+        "base_height": height,
+        "body_contact": contact,
+        "base_orientation": orientation,
+    }
 
 
 def _contacts(observations: list, walls: tuple[str, ...], signal) -> None:
