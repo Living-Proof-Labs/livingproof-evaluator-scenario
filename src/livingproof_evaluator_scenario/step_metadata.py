@@ -35,12 +35,50 @@ def step_copy(
         ):
             return explicit_title.strip(), explicit_desc.strip()
 
+    measure = check.get("measure") if isinstance(check, dict) else None
     rule = check.get("fail_when") if isinstance(check, dict) else None
     limit_key = check.get("limit") if isinstance(check, dict) else None
     limit_val = (
         limits.get(limit_key) if isinstance(limits, dict) and isinstance(limit_key, str) else None
     )
     has_limit = is_finite_number(limit_val)
+
+    if measure == "phase-sequence-time":
+        title = "Completes the round trip in time"
+        desc = (
+            f"Checks that all ordered phases complete within {limit_text(float(limit_val))} s."
+            if has_limit
+            else "Checks that all ordered phases complete within the time limit."
+        )
+        return title, desc
+
+    if measure == "phase-entered":
+        phase_id = check.get("phase") if isinstance(check, dict) else None
+        label = str(phase_id) if isinstance(phase_id, str) and phase_id else "required phase"
+        return (
+            f"Completes {label}",
+            f"Checks that the robot enters the target region for phase {label}.",
+        )
+
+    if measure == "phase-turn":
+        title = "Completes the turn"
+        desc = (
+            f"Checks that the robot completes the declared turn within ±{limit_text(float(limit_val))} deg "
+            "inside the target region."
+            if has_limit
+            else "Checks that the robot completes the required turn inside the target region."
+        )
+        return title, desc
+
+    if measure == "phase-motion-mode":
+        title = "Returns in the required direction"
+        desc = (
+            f"Checks that net body-relative travel fraction reaches at least "
+            f"{limit_text(float(limit_val))} on the return leg."
+            if has_limit
+            else "Checks that the robot returns using the required body-relative motion mode."
+        )
+        return title, desc
 
     if rule == "absent-or-greater-than-limit":
         title = "Reaches the exit in time"

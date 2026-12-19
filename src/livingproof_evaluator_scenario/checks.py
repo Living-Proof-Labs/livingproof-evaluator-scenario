@@ -256,17 +256,20 @@ def _route_from_world(world, parameters):
             names[place["name"]] = place
     named = parameters["places"]
     route_place = names.get(named["route"])
-    exit_place = names.get(named["exit"])
+    exit_name = named.get("exit")
+    exit_place = names.get(exit_name) if isinstance(exit_name, str) else None
     points = route_place.get("points") if isinstance(route_place, dict) else None
-    exit_points = exit_place.get("points") if isinstance(exit_place, dict) else None
     if not isinstance(points, list) or len(points) < 2:
         raise EvaluationError(
             f"ERROR: world place {named['route']!r} is not a route polyline of at least 2 points. "
             "Example: a polyline place named by parameters.places.route."
         )
+    if exit_name is None and isinstance(parameters.get("phases"), list):
+        return points, None
+    exit_points = exit_place.get("points") if isinstance(exit_place, dict) else None
     if not isinstance(exit_points, list) or len(exit_points) != 2:
         raise EvaluationError(
-            f"ERROR: world place {named['exit']!r} is not an exit segment of 2 points. "
+            f"ERROR: world place {named.get('exit')!r} is not an exit segment of 2 points. "
             "Example: a segment place named by parameters.places.exit."
         )
     return points, {"points": exit_points, "reference": exit_place.get("reference")}
