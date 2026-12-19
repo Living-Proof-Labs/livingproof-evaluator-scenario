@@ -72,12 +72,40 @@ def step_copy(
 
     if measure == "phase-motion-mode":
         title = "Returns in the required direction"
-        desc = (
-            f"Checks that net body-relative travel fraction reaches at least "
-            f"{limit_text(float(limit_val))} on the return leg."
-            if has_limit
-            else "Checks that the robot returns using the required body-relative motion mode."
-        )
+        has_heading_check = False
+        heading_limit_val = None
+        phase_id = check.get("phase") if isinstance(check, dict) else None
+        phases = (document or {}).get("phases") if isinstance(document, dict) else None
+        if isinstance(phases, list) and isinstance(phase_id, str):
+            phase = next(
+                (p for p in phases if isinstance(p, dict) and p.get("id") == phase_id), None
+            )
+            heading_key = phase.get("heading_tolerance_limit") if isinstance(phase, dict) else None
+            if isinstance(heading_key, str) and heading_key:
+                has_heading_check = True
+                if isinstance(limits, dict):
+                    candidate = limits.get(heading_key)
+                    if is_finite_number(candidate) and float(candidate) > 0:
+                        heading_limit_val = float(candidate)
+        if has_limit:
+            desc = (
+                f"Checks that net body-relative travel fraction reaches at least "
+                f"{limit_text(float(limit_val))} on the return leg"
+            )
+        else:
+            desc = "Checks that the robot returns using the required body-relative motion mode"
+        if has_heading_check:
+            if heading_limit_val is not None:
+                desc += (
+                    f" and heading stays within ±{limit_text(heading_limit_val)} deg "
+                    "of the phase-start heading."
+                )
+            else:
+                desc += (
+                    " and heading stays within the declared tolerance of the phase-start heading."
+                )
+        else:
+            desc += "."
         return title, desc
 
     if rule == "absent-or-greater-than-limit":
