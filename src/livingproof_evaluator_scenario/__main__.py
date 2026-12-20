@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Write one result file per trial of an evidence manifest.
+"""Write one result file per trial of an evidence manifest, or stream a live trial.
 
 A caller may supply the thresholds. With none, the limits are resolved from the
 evidence manifest alone (``media.thresholds_from_manifest``), and a limit the manifest
@@ -11,6 +11,8 @@ the canonical limits each result cites, whichever way they were found.
         --out evaluator-results/livingproof-scenario
     python -m livingproof_evaluator_scenario evidence/manifest.json \\
         --thresholds thresholds.json --out evaluator-results/livingproof-scenario
+    python -m livingproof_evaluator_scenario live \\
+        --out evaluator-results/livingproof-scenario
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from livingproof_evaluator_scenario import verifier_run
+from livingproof_evaluator_scenario import live, verifier_run
 from livingproof_evaluator_scenario.catalog import catalog_inputs
 from livingproof_evaluator_scenario.compat import evidence_manifest_help
 from livingproof_evaluator_scenario.errors import EvaluationError
@@ -34,6 +36,10 @@ def _now() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] == "live":
+        return live.main(raw_argv[1:])
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("manifest", type=Path, help=evidence_manifest_help())
     parser.add_argument(
@@ -80,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--started-at", help="UTC timestamp, default the current minute")
     parser.add_argument("--completed-at", help="UTC timestamp, default the current minute")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     started = args.started_at or _now()
     completed = args.completed_at or started
     try:

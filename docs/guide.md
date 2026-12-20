@@ -185,6 +185,25 @@ own wrappers write for the same inputs.
   omitted, the command uses the explicit roots or installed catalogs, and exits 1 when a required
   world document or `livingproof-worlds` package is unavailable.
 
+## Live streaming evaluation (`livingproof-evaluator-live/1`)
+
+`python -m livingproof_evaluator_scenario live --out OUT [--specs-root SPECS] [--worlds-root WORLDS] [--thresholds THRESHOLDS]`
+runs the scenario evaluator asynchronously alongside a closed-loop trial over stdin/stdout JSON Lines
+(NDJSON) using the `livingproof-evaluator-live/1` protocol.
+
+- Stdin accepts one `begin` message, zero or more `step` messages (strictly increasing `tick >= 1`),
+  and one `end` message.
+- Stdout emits `{"type": "status", "tick": k, "state": "open"}` while the trial is unsettled, and
+  emits `{"type": "settled", "tick": k, "verdict": "FAIL", "check": ..., "detail": ...}` immediately
+  on the first tick where a monotonic failure check triggers (fall height, wall contact, lateral
+  deviation, or exit time limit exceeded). Passing and inconclusive trials stay `open` until `end`.
+- At `end`, the evaluator grades all received observations through the same `verifier_run` grading
+  path used for offline replay and writes `<trial_name>.json`, `thresholds.json`, and
+  `path-map.svg` (when available) to `--out`.
+- `livingproof-evaluator.json` declares this mode under `live` with `can_end_trial: true`, so a
+  consumer such as `livingproof-verifier` may stop a trial early with `verdict-settled` on a
+  settled `FAIL`.
+
 ## Implementation descriptor
 
 The repository root file `livingproof-evaluator.json` is the implementation descriptor a loader reads. The declaration is `Living-Proof-Labs/livingproof-evaluator-scenario@<vX.Y.Z>/livingproof-evaluator.json`.

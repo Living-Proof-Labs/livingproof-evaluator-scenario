@@ -31,6 +31,29 @@
       ]
     }
   ],
+  "live": {
+    "protocol": "livingproof-evaluator-live/1",
+    "arguments": [
+      "live",
+      "--out",
+      "{result_dir}",
+      {
+        "if": "specs_root",
+        "then": [
+          "--specs-root",
+          "{specs_root}"
+        ]
+      },
+      {
+        "if": "worlds_root",
+        "then": [
+          "--worlds-root",
+          "{worlds_root}"
+        ]
+      }
+    ],
+    "can_end_trial": true
+  },
   "media": {
     "module": "livingproof_evaluator_scenario.media",
     "arguments": [
