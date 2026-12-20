@@ -15,6 +15,7 @@ this package's schema checks the payload, each on its own.
 
 from __future__ import annotations
 
+import copy
 import json
 
 from jsonschema import Draft202012Validator
@@ -29,6 +30,32 @@ OPEN_PAYLOAD = {"type": "object"}
 
 # Schemas name each other by this identifier. It is a name, not an address to download from.
 SCHEMA_ID_PREFIX = "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/"
+
+# Optional live section from livingproof-evaluator#243, applied when the installed v1 contract
+# package does not yet define properties.live.
+LIVE_DESCRIPTOR_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["protocol", "arguments"],
+    "properties": {
+        "protocol": {"const": "livingproof-evaluator-live/1"},
+        "arguments": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "oneOf": [
+                    {"$ref": "#/$defs/argument_without_media_dir"},
+                    {"$ref": "#/$defs/conditional"},
+                ]
+            },
+            "oneOf": [
+                {"contains": {"type": "string", "pattern": r"\{result\}"}},
+                {"contains": {"type": "string", "pattern": r"\{result_dir\}"}},
+            ],
+        },
+        "can_end_trial": {"type": "boolean", "default": False},
+    },
+}
 
 
 def schema_root():
@@ -63,7 +90,11 @@ def validator(name: str) -> Draft202012Validator:
 
 
 def implementation_validator() -> Draft202012Validator:
-    return validator("implementation")
+    schema = copy.deepcopy(_document("implementation.schema.json"))
+    props = schema.setdefault("properties", {})
+    if "live" not in props:
+        props["live"] = LIVE_DESCRIPTOR_SCHEMA
+    return Draft202012Validator(schema, registry=Registry(retrieve=_retrieve))
 
 
 class EnvelopeAndPayload:

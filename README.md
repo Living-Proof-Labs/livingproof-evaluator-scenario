@@ -52,3 +52,5 @@ task test
 ## License
 
 [Apache-2.0](LICENSE).
+
+Live streaming evaluation is available through `python -m livingproof_evaluator_scenario live --out OUT` and declared under `live` in `livingproof-evaluator.json` (`livingproof-evaluator-live/1`, `can_end_trial: true`). It evaluates monotonic failure checks (fall height, wall contact, lateral deviation, exit time limit) per tick so a consumer can end a failing trial early with `verdict-settled`, while grading the full observation stream at `end` through the same `verifier_run` logic as replay.
