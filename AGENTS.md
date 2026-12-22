@@ -1,7 +1,7 @@
 # Agent instructions
 
 <!-- renovate: guidelines -->
-[collaboration-guidelines v10.0.45](https://github.com/Living-Proof-Labs/collaboration-guidelines/blob/v10.0.45/AGENTS.md)
+[collaboration-guidelines v10.0.50](https://github.com/Living-Proof-Labs/collaboration-guidelines/blob/v10.0.50/AGENTS.md)
 applies, with its procedures, to every change in this repository.
 Local additions: this repository holds the deterministic scenario evaluator (generic Gherkin step vocabulary over observables and world places, plus a runner that reads MCAP through the binding). Spec authors write no code. The contract itself lives in livingproof-evaluator. Original repository content is Apache-2.0.
 Substantive changes stay in a draft PR until independent review.
