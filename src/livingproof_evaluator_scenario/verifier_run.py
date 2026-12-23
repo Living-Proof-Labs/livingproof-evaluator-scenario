@@ -357,6 +357,8 @@ def _grade_with_context(
         missing=missing or None,
         recorded_until=last,
         interval=interval,
+        observations=observations,
+        recorded_parameters=parameters if isinstance(parameters, dict) else None,
     )
     return steps, result.step_findings(steps, trial_id=trial["name"]), limits, signals
 

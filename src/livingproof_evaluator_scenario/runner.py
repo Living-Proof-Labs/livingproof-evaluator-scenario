@@ -354,6 +354,46 @@ def _fall(signal: _Signal, limits):
 MISSING_THRESHOLD = "missing_threshold"
 
 
+def _mcap_observations(signals) -> list | None:
+    """Per-tick observations rebuilt from an MCAP recording's bound base and base_height."""
+    base = signals.get("base")
+    height = signals.get("base_height")
+    if base is None or height is None or base.problem or height.problem:
+        return None
+    if not base.rows or len(base.rows) != len(height.rows):
+        return None
+    out = []
+    for b, h in zip(base.rows, height.rows, strict=True):
+        if b["t"] != h["t"]:
+            return None
+        out.append(
+            {
+                "time_s": b["t"],
+                "values": {"base_pose": {"position": [b["x"], b["y"], h["z"]]}},
+            }
+        )
+    return out
+
+
+_TERRAIN_MEASURES = frozenset(
+    {"hazard-contacts", "threshold-crossing", "raised-landing", "region-dwell", "slope-hold"}
+)
+
+
+def _finite_number(value) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _terrain_copy_needed(check, title) -> bool:
+    """Use the terrain titles unless the parameter file gives its own copy."""
+    return not (
+        isinstance(check.get("title"), str)
+        and check["title"].strip()
+        and isinstance(check.get("description"), str)
+        and check["description"].strip()
+    )
+
+
 def _limits(document: dict, thresholds: dict, missing: dict | None) -> dict:
     """The limits the thresholds give. ``missing`` names limits the caller could not resolve."""
     if missing is None:
@@ -429,6 +469,8 @@ def grade_signals(
     missing=None,
     recorded_until=None,
     interval=0.0,
+    observations=None,
+    recorded_parameters=None,
 ) -> list[dict]:
     """One verdict per step from the observables read for a trial, however they were read.
 
@@ -454,11 +496,51 @@ def grade_signals(
                 document, base_sig.rows, signals.get("base_orientation"), limits
             )
     results = []
+    terrain_evidence = None
     for step in steps if steps is not None else list(rules):
         check = by_name.get(step)
         title, description = step_copy(check, step, document, limits)
         rule = rules.get(step)
         measure = check.get("measure") if isinstance(check, dict) else None
+        if isinstance(check, dict) and check.get("measure") in _TERRAIN_MEASURES:
+            # Imported only when a scenario lists such a check, so existing scenarios never need
+            # the livingproof-world/0.4 geometry helpers.
+            from livingproof_evaluator_scenario import terrain as terrain_checks
+
+            if terrain_evidence is None:
+                terrain_evidence = terrain_checks.Evidence(
+                    observations if observations is not None else _mcap_observations(signals),
+                    "the recording",
+                )
+                if observations is None and terrain_evidence.pose_problem is None:
+                    # The bound contact channel (/wall_contacts) records wall contacts only, so
+                    # contacts with obstacles, thresholds and coamings are not evidence here.
+                    terrain_evidence.contact_problem = (
+                        "the MCAP recording's contact channel records wall contacts only"
+                    )
+            terrain_limits = dict(limits) if isinstance(limits, dict) else {}
+            if isinstance(recorded_parameters, dict):
+                for key, value in recorded_parameters.items():
+                    if key not in terrain_limits and _finite_number(value):
+                        terrain_limits[key] = value
+            verdict, summary, details, reason = terrain_checks.grade(
+                check, terrain_evidence, terrain_limits, missing, world, document
+            )
+            if _terrain_copy_needed(check, title):
+                title, description = terrain_checks.terrain_copy(check)
+            item = {
+                "id": step,
+                "title": title,
+                "description": description,
+                "verdict": verdict,
+                "summary": summary,
+            }
+            if details is not None:
+                item["details"] = details
+            if reason:
+                item["reason"] = reason
+            results.append(item)
+            continue
         if measure in phase_checks.PHASE_RULES:
             if rule != phase_checks.PHASE_RULES[measure]:
                 results.append(
