@@ -221,3 +221,39 @@ write `path-map.svg` (or `<trial_id>-path-map.svg` for multi-trial runs) alongsi
 result JSON files and cite it in `inputs` with role `evaluator-output`. Each step in `scenario.steps` also includes `title`, `description`,
 and optional `details.time`. See [Report view](evaluator-view.md) for layout and integration
 details.
+
+## Checks for livingproof-world/0.4 features: obstacles, thresholds, coamings, landings, dwell and slopes
+
+A scenario whose parameter file lists one of these checks gets one step per listed check, in the
+file's order, in `scenario.steps` of the result JSON and so on the per-step cards of the report view.
+Existing scenarios list none of them, so their steps and verdicts are unchanged. Each check reads
+the trial's recorded per-tick observations (`base_pose.position` and `contacts`), the recorded world
+and the recorded limits, and gives the same result every time.
+
+| `measure` | `fail_when` | What it checks |
+| --- | --- | --- |
+| `hazard-contacts` | `not-empty` | No contact (depth 0 or more) with the named `obstacle`, `threshold` and `coaming` geometry. |
+| `hazard-contacts` | `greater-than-limit` | Contact with that geometry is no deeper than the named limit. |
+| `threshold-crossing` | `absent` | The base passes beyond the named `threshold` or `coaming` along the traversal direction. |
+| `raised-landing` | `absent` | The base is upright over the raised landing: a region place (its `z`), a `step`, or the top of a `ramp`. |
+| `region-dwell` | `less-than-limit` | The base stays inside a region place and holds position for at least the named time. |
+| `slope-hold` | `less-than-limit` | The base stays on the named `ramp`, upright, and holds position for at least the named time. |
+
+Optional check fields: `target` (a geometry name, a role such as `obstacle`, `threshold`, `coaming`,
+`step` or `ramp`, or `hazards` for obstacle, threshold and coaming together; a contact check with no
+target grades all three roles), `place` (a region place), `direction` (`+x`, `-x`, `+y`, `-y`; otherwise
+the scenario route's direction where it crosses the target) and `limit` (a key of the recorded
+limits). Contact summaries name each geometry and its role, so obstacle, threshold and coaming
+contacts stay distinct.
+
+A hold is a run of consecutive samples inside the region or on the ramp that stay within
+`hold_position` metres (default 0.05 m) of the sample that began it, moving at most `hold_speed`
+m/s (default 0.05 m/s) between samples.
+
+Missing evidence is never a pass. Absent, unreadable or incomplete observations, contacts or world
+geometry, and a target the world does not have, make the step `INCONCLUSIVE` with a summary that
+starts `not checked:`. A dwell whose recording ends while the robot is still holding, short of the
+required time, is `INCONCLUSIVE` too. A limit the record does not give makes the step
+`NOT_EVALUATED` with reason `missing_threshold`. An MCAP recording's contact channel records wall
+contacts only, so `hazard-contacts` is `INCONCLUSIVE` there; the pose checks read the bound base
+position and height.

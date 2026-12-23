@@ -203,4 +203,5 @@ def test_pyproject_requires_livingproof_worlds_catalog():
     }
     req = deps["livingproof-worlds"]
     assert not req.specifier.contains(Version("2.1.0"))
-    assert req.specifier.contains(Version("2.2.0"))
+    assert not req.specifier.contains(Version("2.2.0"))
+    assert req.specifier.contains(Version("2.3.0"))
