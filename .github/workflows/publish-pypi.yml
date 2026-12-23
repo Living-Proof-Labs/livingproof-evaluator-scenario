@@ -56,7 +56,7 @@ jobs:
           python-version: '3.12'
           version: '0.13.15'
       - name: Check exact staged distribution metadata
-        uses: Living-Proof-Labs/pypi-action/.github/actions/check-pypi-metadata@b9bf3a65df2edfc8431492a0cb486e61b234a8f3 # v1.3.21
+        uses: Living-Proof-Labs/pypi-action/.github/actions/check-pypi-metadata@4897f7d5d774ea2b04b699b3ef89c17b020e1657 # v1.4.0
       - name: Independently clean-install and exercise each original distribution in the shared image
         shell: bash
         run: bash tools/in_image.sh bash scripts/check-pypi-archives.sh "$GITHUB_WORKSPACE/pypi-dist" "${RELEASE_TAG#v}"
@@ -91,7 +91,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck the original bytes after transfer
-        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@b9bf3a65df2edfc8431492a0cb486e61b234a8f3 # v1.3.21
+        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@4897f7d5d774ea2b04b699b3ef89c17b020e1657 # v1.4.0
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Publish the same distributions with Trusted Publishing
