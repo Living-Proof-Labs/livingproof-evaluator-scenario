@@ -293,9 +293,9 @@ jobs:
                 --no-deps --force-reinstall \
                 /tmp/candidate/livingproof_evaluator_scenario-*.whl
               /tmp/uv pip install --no-cache --python /opt/livingproof/bin/python \
-                "livingproof-worlds>=2.2.0"
+                "livingproof-worlds>=2.3.0"
               /tmp/uv pip check --python /opt/livingproof/bin/python
-              /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; from livingproof_worlds import world_sha256; from packaging.version import Version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert Version(version(\"livingproof-worlds\")) >= Version(\"2.2.0\"); assert Version(version(\"livingproof-scenario-parameters\")) >= Version(\"5.0.0\"); sha = world_sha256(\"hallway-open\", \"0.2.0\"); assert sha == os.environ[\"EXPECTED_WORLD_SHA\"], sha"
+              /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; from livingproof_worlds import world_sha256; from packaging.version import Version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert Version(version(\"livingproof-worlds\")) >= Version(\"2.3.0\"); assert Version(version(\"livingproof-scenario-parameters\")) >= Version(\"5.0.0\"); sha = world_sha256(\"hallway-open\", \"0.2.0\"); assert sha == os.environ[\"EXPECTED_WORLD_SHA\"], sha"
               chmod -R a+rX /opt/livingproof
               rm -rf /tmp/uv /tmp/candidate
             '
