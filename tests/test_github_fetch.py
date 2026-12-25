@@ -3,7 +3,7 @@
 
 The shared release interface check fetches through ``tests/github_fetch.py``. It sends GITHUB_TOKEN
 (CI passes github.token) to GitHub hosts only and retries once on a transient network error or
-HTTP 403/429. A mismatch is checked by the caller after the fetch and is never retried.
+HTTP 403/429/503. A mismatch is checked by the caller after the fetch and is never retried.
 """
 
 from __future__ import annotations
@@ -53,7 +53,8 @@ def _fetch(url, opener, token=None):
 
 
 @pytest.mark.parametrize(
-    "first", [_http(403), _http(429), urllib.error.URLError("reset"), TimeoutError()]
+    "first",
+    [_http(403), _http(429), _http(503), urllib.error.URLError("reset"), TimeoutError()],
 )
 def test_a_transient_failure_is_retried_once(first):
     opener, calls = _script(first, b"ok")
@@ -61,8 +62,9 @@ def test_a_transient_failure_is_retried_once(first):
     assert len(calls) == 2
 
 
-def test_a_second_failure_is_raised_not_retried_again():
-    opener, calls = _script(_http(429), _http(429), b"never")
+@pytest.mark.parametrize("code", [429, 503])
+def test_a_second_failure_is_raised_not_retried_again(code):
+    opener, calls = _script(_http(code), _http(code), b"never")
     with pytest.raises(urllib.error.HTTPError):
         _fetch(URL, opener)
     assert len(calls) == 2

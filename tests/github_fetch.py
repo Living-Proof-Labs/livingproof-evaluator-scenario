@@ -2,8 +2,9 @@
 """The one fetch the network-gated tests use (#48).
 
 GITHUB_TOKEN (CI passes github.token) is sent to GitHub hosts only. The fetch is retried once, after
-a short pause, on a transient network error or HTTP 403/429; anything else, and a second failure, is
-raised. Only the fetch is retried: callers compare what came back, and a mismatch is never retried.
+a short pause, on a transient network error or HTTP 403/429/503; anything else, and a second
+failure, is raised. Only the fetch is retried: callers compare what came back, and a mismatch is
+never retried.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import urllib.parse
 import urllib.request
 
 GITHUB_HOSTS = {"raw.githubusercontent.com", "api.github.com"}
-RETRY_STATUS = (403, 429)
+RETRY_STATUS = (403, 429, 503)
 
 
 def fetch(url: str, token: str | None = None, opener=urllib.request.urlopen, pause=time.sleep):
