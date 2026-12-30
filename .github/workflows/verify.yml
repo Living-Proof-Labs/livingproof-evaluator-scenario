@@ -787,7 +787,7 @@ jobs:
           target: ${{ github.repository }}#${{ steps.upload-results.outputs.artifact-id }}
           artifact-name: recorded-copies-report
           output: ${{ runner.temp }}/recorded-copies-report
-          image: ghcr.io/living-proof-labs/livingproof:17.3.1
+          image: ghcr.io/living-proof-labs/livingproof:17.9.31@sha256:90a9205cf9ea87b10c3b130a1e66af0e8ca93791c2c07ca31d6cc7fe8e9aaf92
 
   verification-gate:
     name: Repository verification gate
