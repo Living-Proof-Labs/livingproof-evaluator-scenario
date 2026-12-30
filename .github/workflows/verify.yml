@@ -687,7 +687,7 @@ jobs:
           VERIFIER_VERSION: 20.21.0
       - name: Load pinned Living Proof runtime image
         id: load
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@b06cb344ea2e86a2e486f62d654634358de512c8 # v17.9.27
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
         with:
           step: load-image
           image-ref: ghcr.io/living-proof-labs/livingproof:17.3.3@sha256:cae9d26bf9205b892cfc9aaad76d93997c9c0a1ad163c6a9ebe2e66e010a28ad
@@ -782,7 +782,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Render the recorded copies report
-        uses: Living-Proof-Labs/report-action@10d18ce64b24ab76542a3ca64db9d0eaac82f75d # v1.10.19
+        uses: Living-Proof-Labs/report-action@6d6fa9e91196ab461478bd907c1e0307e38fc2c3 # v1.11.1
         with:
           target: ${{ github.repository }}#${{ steps.upload-results.outputs.artifact-id }}
           artifact-name: recorded-copies-report
