@@ -716,6 +716,9 @@ jobs:
               # the delivered customer doorway world, without a per-version realization file.
               /tmp/uv pip install --no-cache --python /opt/livingproof/bin/python \
                 "livingproof-sim-mujoco==9.6.0"
+              # The candidate evaluator imports livingproof_worlds.geometry, which the 2.2.7 in the image lacks.
+              /tmp/uv pip install --no-cache --python /opt/livingproof/bin/python \
+                "livingproof-worlds>=2.3.0"
               /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert version(\"livingproof-verifier\") == os.environ[\"VERIFIER_VERSION\"]; print(\"evaluator\", version(\"livingproof-evaluator-scenario\"), \"verifier\", version(\"livingproof-verifier\"), \"sim-mujoco\", version(\"livingproof-sim-mujoco\"))"
               chmod -R a+rX /opt/livingproof
               rm -rf /tmp/uv /tmp/candidate /tmp/verifier
