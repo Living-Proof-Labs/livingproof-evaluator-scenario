@@ -233,7 +233,12 @@ class LiveScenarioEvaluator:
         self.begin = _validate_begin(begin)
         self.manifest = _synthetic_manifest(self.begin)
         self.trial = self.manifest["trial"]
-        self.world, self.parameters = catalog_inputs(self.manifest, specs_root, worlds_root)
+        self.world, self.parameters = catalog_inputs(
+            self.manifest,
+            specs_root,
+            worlds_root,
+            recorded=self.begin.get("recorded_inputs"),
+        )
         self.document = (
             self.parameters if self.parameters is not None else checks.parameters_document()
         )
@@ -559,12 +564,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--specs-root",
         type=Path,
-        help="Optional robot-capability-specs checkout (the directory that holds specs/).",
+        help="Deprecated and ignored; live grading reads the recorded copies the begin message names.",
     )
     parser.add_argument(
         "--worlds-root",
         type=Path,
-        help="Optional livingproof-worlds checkout (the directory that holds worlds/).",
+        help="Deprecated and ignored; live grading reads the recorded copies the begin message names.",
     )
     parser.add_argument("--started-at", help="UTC timestamp, default the current time")
     parser.add_argument("--completed-at", help="UTC timestamp, default the completion time")

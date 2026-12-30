@@ -432,10 +432,13 @@ def test_a_recorded_scenario_is_never_graded_on_the_straight_route_by_default(
     manifest = json.loads(_corner_run(tmp_path, None).read_text(encoding="utf-8"))
     assert scenario_identity(manifest) == ("walk-corner", "0.1.0")
     monkeypatch.setitem(sys.modules, "livingproof_worlds", None)
-    with pytest.raises(EvaluationError, match="--worlds-root is required"):
+    with pytest.raises(EvaluationError, match="livingproof-worlds package is available"):
         catalog_inputs(manifest, None, None)
     _, worlds = _catalog(tmp_path)
-    world, parameters = catalog_inputs(manifest, None, worlds)
+    with pytest.raises(EvaluationError, match="livingproof-worlds package is available"):
+        catalog_inputs(manifest, None, worlds)
+    monkeypatch.undo()
+    world, parameters = catalog_inputs(manifest, None, None)
     assert world is not None
     assert parameters is not None
     assert parameters["scenario"] == {"id": "walk-corner", "revision": "0.1.0"}

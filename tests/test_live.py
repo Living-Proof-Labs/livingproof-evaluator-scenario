@@ -396,12 +396,12 @@ def test_live_pure_wall_contact_settles_wall_check_early(tmp_path: Path) -> None
     _assert_live_replay_parity(live_doc, replay_doc, live_out, replay_out)
 
 
-def test_live_descriptor_arguments_expand_with_optional_roots() -> None:
+def test_live_descriptor_arguments_never_pass_catalog_roots() -> None:
     live_args = _descriptor()["live"]["arguments"]
     assert _expand(live_args, {"result_dir": "/out"}) == ["live", "--out", "/out"]
     assert _expand(
         live_args, {"result_dir": "/out", "specs_root": "/specs", "worlds_root": "/worlds"}
-    ) == ["live", "--out", "/out", "--specs-root", "/specs", "--worlds-root", "/worlds"]
+    ) == ["live", "--out", "/out"]
 
 
 def test_live_walk_corner_with_catalog_roots(tmp_path: Path) -> None:

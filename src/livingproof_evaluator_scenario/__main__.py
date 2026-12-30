@@ -68,20 +68,18 @@ def main(argv: list[str] | None = None) -> int:
         "--specs-root",
         type=Path,
         help=(
-            "A robot-capability-specs checkout (the directory that holds specs/). A scenario "
-            "graded on its world, such as walk-corner, reads its parameters.json from it; "
-            "when omitted, parameters are read from the installed livingproof-scenario-parameters "
-            "package. The frozen straight-route scenario ignores it"
+            "Deprecated and ignored. Runs are graded from the scenario copy the verifier "
+            "recorded in the run, or from the installed livingproof-scenario-parameters package "
+            "for runs recorded before those copies existed"
         ),
     )
     parser.add_argument(
         "--worlds-root",
         type=Path,
         help=(
-            "A livingproof-worlds checkout (the directory that holds worlds/). A scenario "
-            "graded on its world reads its world.json from it, and the file's sha256 must "
-            "match the manifest's lock; when omitted, worlds are read from the installed "
-            "livingproof-worlds package when available. The frozen straight-route scenario ignores it"
+            "Deprecated and ignored. Runs are graded from the world copy the verifier recorded "
+            "in the run, or from the installed livingproof-worlds package for runs recorded "
+            "before those copies existed"
         ),
     )
     parser.add_argument("--started-at", help="UTC timestamp, default the current minute")
@@ -91,7 +89,9 @@ def main(argv: list[str] | None = None) -> int:
     completed = args.completed_at or started
     try:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-        world, parameters = catalog_inputs(manifest, args.specs_root, args.worlds_root)
+        world, parameters = catalog_inputs(
+            manifest, args.specs_root, args.worlds_root, manifest_path=args.manifest
+        )
         if verifier_run.is_recorded_run(manifest):
             # A trial livingproof-verifier recorded: graded with the limits it recorded, unless a
             # thresholds file is given.

@@ -43,15 +43,11 @@ TRIAL_ARGUMENTS = [
     "{evidence_manifest}",
     "--out",
     "{result_dir}",
-    SPECS_IF,
-    WORLDS_IF,
 ]
 MEDIA_ARGUMENTS = [
     "{evidence_manifest}",
     "{media_dir}",
     "{result_dir}",
-    SPECS_IF,
-    WORLDS_IF,
     "--identity",
     "{identity}",
 ]
@@ -225,24 +221,10 @@ def test_the_trial_run_does_not_name_a_world_or_parameters() -> None:
     assert "world" not in _tokens(descriptor)
 
 
-def test_the_descriptor_declares_the_optional_catalog_roots() -> None:
-    descriptor = _descriptor()
-    assert SPECS_IF in descriptor["arguments"]
-    assert WORLDS_IF in descriptor["arguments"]
-    assert SPECS_IF in descriptor["media"]["arguments"]
-    assert WORLDS_IF in descriptor["media"]["arguments"]
-    names = _tokens(descriptor)
-    assert "specs_root" in names and "worlds_root" in names
-    assert "specs_root" not in _tokens(
-        [item for item in descriptor["arguments"] if isinstance(item, str)]
-    )
-    assert "worlds_root" not in _tokens(
-        [item for item in descriptor["arguments"] if isinstance(item, str)]
-    )
-    flat = [item for item in descriptor["media"]["arguments"] if isinstance(item, str)]
-    assert "specs_root" not in _tokens(flat)
-    assert "worlds_root" not in _tokens(flat)
-    assert "world" not in _tokens(flat)
+def test_the_descriptor_declares_no_catalog_roots() -> None:
+    names = _tokens(_descriptor())
+    assert "specs_root" not in names and "worlds_root" not in names
+    assert "--specs-root" not in names and "--worlds-root" not in names
 
 
 def test_media_arguments_match_the_package_command() -> None:

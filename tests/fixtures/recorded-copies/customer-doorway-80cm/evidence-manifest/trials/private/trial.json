@@ -1,0 +1,4161 @@
+{
+ "end": "time_limit",
+ "observations": [
+  {
+   "step": 0,
+   "time_s": 0.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {},
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 25,
+   "time_s": 0.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 50,
+   "time_s": 1.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 75,
+   "time_s": 1.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 100,
+   "time_s": 2.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 125,
+   "time_s": 2.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 150,
+   "time_s": 3.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 175,
+   "time_s": 3.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 200,
+   "time_s": 4.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 225,
+   "time_s": 4.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 250,
+   "time_s": 5.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 275,
+   "time_s": 5.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 300,
+   "time_s": 6.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 325,
+   "time_s": 6.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 350,
+   "time_s": 7.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 375,
+   "time_s": 7.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 400,
+   "time_s": 8.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 425,
+   "time_s": 8.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 450,
+   "time_s": 9.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 475,
+   "time_s": 9.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 500,
+   "time_s": 10.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 525,
+   "time_s": 10.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 550,
+   "time_s": 11.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 575,
+   "time_s": 11.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 600,
+   "time_s": 12.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 625,
+   "time_s": 12.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 650,
+   "time_s": 13.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 675,
+   "time_s": 13.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 700,
+   "time_s": 14.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 725,
+   "time_s": 14.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 750,
+   "time_s": 15.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 775,
+   "time_s": 15.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 800,
+   "time_s": 16.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 825,
+   "time_s": 16.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 850,
+   "time_s": 17.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 875,
+   "time_s": 17.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 900,
+   "time_s": 18.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 925,
+   "time_s": 18.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 950,
+   "time_s": 19.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 975,
+   "time_s": 19.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1000,
+   "time_s": 20.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1025,
+   "time_s": 20.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1050,
+   "time_s": 21.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1075,
+   "time_s": 21.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1100,
+   "time_s": 22.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1125,
+   "time_s": 22.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1150,
+   "time_s": 23.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1175,
+   "time_s": 23.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1200,
+   "time_s": 24.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1225,
+   "time_s": 24.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1250,
+   "time_s": 25.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1275,
+   "time_s": 25.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1300,
+   "time_s": 26.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1325,
+   "time_s": 26.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1350,
+   "time_s": 27.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1375,
+   "time_s": 27.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1400,
+   "time_s": 28.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1425,
+   "time_s": 28.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1450,
+   "time_s": 29.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1475,
+   "time_s": 29.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1500,
+   "time_s": 30.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1525,
+   "time_s": 30.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1550,
+   "time_s": 31.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1575,
+   "time_s": 31.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1600,
+   "time_s": 32.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1625,
+   "time_s": 32.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1650,
+   "time_s": 33.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1675,
+   "time_s": 33.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1700,
+   "time_s": 34.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1725,
+   "time_s": 34.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1750,
+   "time_s": 35.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1775,
+   "time_s": 35.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1800,
+   "time_s": 36.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1825,
+   "time_s": 36.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1850,
+   "time_s": 37.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1875,
+   "time_s": 37.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1900,
+   "time_s": 38.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1925,
+   "time_s": 38.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1950,
+   "time_s": 39.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 1975,
+   "time_s": 39.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2000,
+   "time_s": 40.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2025,
+   "time_s": 40.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2050,
+   "time_s": 41.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2075,
+   "time_s": 41.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2100,
+   "time_s": 42.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2125,
+   "time_s": 42.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2150,
+   "time_s": 43.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2175,
+   "time_s": 43.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2200,
+   "time_s": 44.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2225,
+   "time_s": 44.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2250,
+   "time_s": 45.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2275,
+   "time_s": 45.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2300,
+   "time_s": 46.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2325,
+   "time_s": 46.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2350,
+   "time_s": 47.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2375,
+   "time_s": 47.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2400,
+   "time_s": 48.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2425,
+   "time_s": 48.5,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  },
+  {
+   "step": 2450,
+   "time_s": 49.0,
+   "values": {
+    "sensors": {},
+    "joints": {
+     "mock-joint": {
+      "position": 0.0,
+      "velocity": 0.0
+     }
+    },
+    "base_pose": {
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "contacts": [],
+    "actuator_targets": {
+     "mock-joint": 0.0
+    },
+    "robot_model": {
+     "format": "mock",
+     "path": "",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "base_body": "base",
+     "keyframe": null,
+     "actuators": [
+      "mock-joint"
+     ],
+     "sensors": [],
+     "control_dt_s": 0.02
+    }
+   }
+  }
+ ]
+}

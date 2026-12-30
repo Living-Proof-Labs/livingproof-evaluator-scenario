@@ -87,8 +87,8 @@ Each verification run executes the shared end-to-end mock system test
 (`Living-Proof-Labs/livingproof/.github/workflows/system-test.yml`) against the
 candidate wheel, plus an installed-catalog defaults system test that exercises
 `verify-action` and `report-action` on `walk-hallway@0.2.0` in
-`hallway-open@0.2.0` without `--specs-root` or `--worlds-root` (against
+`hallway-open@0.2.0` graded from the copies recorded in the run (against
 `livingproof-scenario-parameters` and `livingproof-worlds`) and checks
-that explicit roots override installed catalogs. When built in continuous
+that checkout roots are ignored. When built in continuous
 integration, the published manual and pull request previews include the passing
 [system test report](system-test/index.html) under `system-test/`.

@@ -11,11 +11,11 @@ limit the manifest cannot give is *missing*, and the steps that need it are ``NO
 (``missing_threshold``). Neither the parameter file's own values nor any verifier supplies it.
 
 Each result names the evaluator: ``evaluator.id`` and ``evaluator.version``, and an input of role
-``evaluator`` whose ``uri`` is the identity the caller states (a commit or an image digest) and
+``evaluator`` whose ``uri`` is the identity the caller states (a delivered artifact identity such as an image digest, or a commit) and
 whose ``sha256`` is the digest of this package's own source, so the two can be checked together.
 
     python -m livingproof_evaluator_scenario.media manifest.json media out \\
-        --specs-root SPECS --worlds-root WORLDS --identity git+https://github.com/ORG/REPO@COMMIT
+        --identity IMAGE@sha256:DIGEST
 """
 
 from __future__ import annotations
@@ -378,22 +378,25 @@ def main(argv: list[str] | None = None) -> int:
         "--specs-root",
         type=Path,
         help=(
-            "A robot-capability-specs checkout (the directory that holds specs/). The scenario's "
-            "parameters.json is read from it for the scenario the manifest's lock names; when "
-            "omitted, parameters are read from the installed livingproof-scenario-parameters "
-            "package"
+            "Deprecated and ignored. Runs are graded from the scenario copy the verifier "
+            "recorded in the run, or from the installed livingproof-scenario-parameters package "
+            "for runs recorded before those copies existed"
         ),
     )
     parser.add_argument(
         "--worlds-root",
         type=Path,
         help=(
-            "A livingproof-worlds checkout (the directory that holds worlds/). The world the "
-            "manifest's lock names is read from it, and its sha256 must match the lock's; when "
-            "omitted, worlds are read from the installed livingproof-worlds package when available"
+            "Deprecated and ignored. Runs are graded from the world copy the verifier recorded "
+            "in the run, or from the installed livingproof-worlds package for runs recorded "
+            "before those copies existed"
         ),
     )
-    parser.add_argument("--identity", required=True, help="the evaluator's commit or image digest")
+    parser.add_argument(
+        "--identity",
+        required=True,
+        help="the evaluator's delivered artifact identity, such as an image digest, or its commit",
+    )
     parser.add_argument("--started-at", default=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
     args = parser.parse_args(argv)
     rooted = args.specs_root is not None or args.worlds_root is not None
@@ -405,7 +408,9 @@ def main(argv: list[str] | None = None) -> int:
             world = json.loads(args.world.read_text(encoding="utf-8"))
         else:
             manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-            world, parameters = catalog_inputs(manifest, args.specs_root, args.worlds_root)
+            world, parameters = catalog_inputs(
+                manifest, args.specs_root, args.worlds_root, manifest_path=args.manifest
+            )
             if world is None:
                 raise EvaluationError(
                     "ERROR: the scenario has no world document, so a recording has no route."

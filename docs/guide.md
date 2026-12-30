@@ -138,7 +138,7 @@ uv run --locked python -m livingproof_evaluator_scenario \
 
 ## Grading a run's media
 
-`python -m livingproof_evaluator_scenario.media MANIFEST MEDIA OUT [--specs-root SPECS] [--worlds-root WORLDS] --identity ID` reads
+`python -m livingproof_evaluator_scenario.media MANIFEST MEDIA OUT --identity ID` reads
 each trial's MCAP through its merged observation binding (`media.json` 2.1.0 lists both files) and
 writes one result per trial, with `media/thresholds.json`.
 
@@ -147,47 +147,57 @@ writes one result per trial, with `media/thresholds.json`.
   give is missing, and the step that needs it is `NOT_EVALUATED` with reason `missing_threshold`.
   No default and no verifier value stands in.
 - Each result carries `evaluator.id` and `evaluator.version`, and an input with role `evaluator`:
-  its `uri` is `ID` (a commit or an image digest) and its `sha256` is the digest of this package's
+  its `uri` is `ID` (a delivered artifact identity such as an image digest, or a commit) and its `sha256` is the digest of this package's
   source.
 - A recording or binding that is not the file `media.json` lists is refused, and nothing is written.
 
-## Grading a world-graded scenario: `--specs-root` and `--worlds-root`
+## Grading a world-graded scenario from the recorded copies
 
-A scenario graded on its world, such as walk-corner, needs its parameter file and its world file. The
-run manifest's lock names them (the scenario `id@revision`, and the world's id, version and sha256)
-but does not hold them. Both commands accept the two checkouts, and fall back to installed catalog
-packages when a root is omitted:
+A scenario graded on its world, such as walk-corner, needs its parameter file and its world file.
+livingproof-verifier records both in the run folder: the scenario spec as `scenario/parameters.json`
+and the world as `world/world.json`, beside the `evidence-manifest/` directory that holds the
+evidence manifest. The trial, live and media commands grade from those copies, for built-in and
+customer-supplied scenarios alike. The customer's files do not need to be installed as a Python
+package, and nothing is read from a repository checkout.
 
-- `--specs-root`: a robot-capability-specs checkout, the directory that holds `specs/`. The command
-  reads `specs/scenarios/<id>/parameters.json` for the scenario the lock names. When omitted, it
-  reads the parameter file from the installed `livingproof-scenario-parameters` package. An explicit
-  `--specs-root` always wins.
-- `--worlds-root`: a livingproof-worlds checkout, the directory that holds `worlds/`. The command
-  reads `worlds/<id>/<version>/world.json`, and the file's sha256 must equal the lock's. When
-  omitted, it reads from the installed `livingproof-worlds` package when installed (otherwise
-  `--worlds-root` is required). An explicit `--worlds-root` always wins.
+One function, `livingproof_evaluator_scenario.catalog.catalog_inputs`, finds them from the evidence
+manifest's path.
 
-One function, `livingproof_evaluator_scenario.catalog.catalog_inputs`, reads the lock. It is the same
-lookup capability-verifier's `grading_inputs` makes, so the results match what capability-verifier's
-own wrappers write for the same inputs.
+- The world copy's sha256 must equal the `world.sha256` the manifest records.
+- The scenario copy's sha256 must equal the `scenario.sha256` in the run's `run.json`. `run.json` is
+  written after the evaluators, so while the verifier grades a run, the same value is read from
+  `scenario_spec.sha256` in the evidence manifest when the verifier records it there (verifier
+  versions that do so). A stored run always has `run.json`.
+- The scenario copy must name the scenario `id@revision` the manifest names. A different spec with
+  the same id and revision is caught by the sha256 check.
+- A missing, altered or mismatched copy prints `ERROR` and exits 1. Nothing is written, and no other
+  copy is used instead.
+- Live grading starts before the run folder exists. The verifier writes the same copies before the
+  trial and names them, with the scenario spec's sha256, in the live `begin` message's
+  `recorded_inputs`. A live `begin` without `recorded_inputs` (an older verifier) is graded from the
+  installed packages, as below.
+
+**Older runs.** A run recorded before the verifier copied these files has no `scenario/` or
+`world/` directory. It is graded from the installed `livingproof-scenario-parameters` and
+`livingproof-worlds` packages, which are delivered files, and the world's sha256 is still checked
+against the manifest. A customer scenario that is not in those packages cannot be graded from such a
+run; rerun it with a verifier that records the copies.
+
+**Migration.** `--specs-root` and `--worlds-root` (and `trial.specs_root` / `trial.worlds_root` in a
+verifier configuration) used to name robot-capability-specs and livingproof-worlds checkouts. They
+are no longer needed and are ignored. The flags are still accepted, so existing callers keep
+working. Remove them from configurations when convenient.
 
 - A manifest the verifier recorded names its scenario in `scenario` and its world's sha256 in `world.sha256`.
-- walk-hallway@0.1.0, and evidence that names no scenario, has no world. The roots are ignored, the
-  vendored hallway parameters apply, and the results are byte-identical to a run without roots.
+- walk-hallway@0.1.0, and evidence that names no scenario, has no world. The vendored hallway
+  parameters apply.
 - walk-hallway@0.2.0 and later revisions are on the bounded hallway-open world (0.2.0), so they are
   graded like any other scenario.
-- Any other scenario needs its parameter file and world file (from the explicit roots or the
-  installed packages). A missing root, a root that is not a directory, a missing file or package,
-  a parameter file for another scenario, a lock with no world sha256, or a sha256 that differs from the
-  lock's prints `ERROR` and exits 1. Nothing is written.
 - On the media command, `--world WORLD` (a world file) still works for a run with no catalog. It
-  cannot be combined with `--specs-root` or `--worlds-root` (otherwise exit 2). When `--world` is
-  omitted, the command uses the explicit roots or installed catalogs, and exits 1 when a required
-  world document or `livingproof-worlds` package is unavailable.
-
+  cannot be combined with `--specs-root` or `--worlds-root` (otherwise exit 2).
 ## Live streaming evaluation (`livingproof-evaluator-live/1`)
 
-`python -m livingproof_evaluator_scenario live --out OUT [--specs-root SPECS] [--worlds-root WORLDS] [--thresholds THRESHOLDS]`
+`python -m livingproof_evaluator_scenario live --out OUT [--thresholds THRESHOLDS]`
 runs the scenario evaluator asynchronously alongside a closed-loop trial over stdin/stdout JSON Lines
 (NDJSON) using the `livingproof-evaluator-live/1` protocol.
 
@@ -208,14 +218,14 @@ runs the scenario evaluator asynchronously alongside a closed-loop trial over st
 
 The repository root file `livingproof-evaluator.json` is the implementation descriptor a loader reads. The declaration is `Living-Proof-Labs/livingproof-evaluator-scenario@<vX.Y.Z>/livingproof-evaluator.json`.
 
-The trial entry is the command under Evaluate the stored fixture: the manifest, `--out`, and the optional catalog roots `--specs-root` and `--worlds-root`. The descriptor names that output directory `{result_dir}` and the two roots `{specs_root}` and `{worlds_root}` as conditionals. It also names the media command with those same two roots, and no `--world {world}`. Optional timestamps stay at their defaults. The trial command sets `--completed-at` from `--started-at`, and the media command has `--started-at` only.
+The trial entry is the command under Evaluate the stored fixture: the manifest and `--out`. The descriptor names that output directory `{result_dir}`. It also names the media command, with no `--world {world}`. Neither command is passed catalog roots: runs are graded from the copies recorded in the run. Optional timestamps stay at their defaults. The trial command sets `--completed-at` from `--started-at`, and the media command has `--started-at` only.
 
 Exit 0 writes results. Exit 1 is a refusal or an uncaught crash. Exit 2, from argparse, is not listed, so it is a failure. The check against the livingproof-evaluator package schemas is described in [Verification](verification.md).
 
 ## Report view and `path-map.svg` output
 
-When grading produces position samples over a known world (from `--world`, `--worlds-root`,
-the installed `livingproof-worlds` package via CLI catalog lookup, or the frozen
+When grading produces position samples over a known world (from `--world`, the world copy recorded in the run,
+the installed `livingproof-worlds` package for older runs, or the frozen
 straight-route world), `result.write_run`, `verifier_run.write_run`, and `media.write_media_run`
 write `path-map.svg` (or `<trial_id>-path-map.svg` for multi-trial runs) alongside the trial
 result JSON files and cite it in `inputs` with role `evaluator-output`. Each step in `scenario.steps` also includes `title`, `description`,

@@ -164,7 +164,7 @@ def test_a_bounded_run_without_worlds_root_is_refused(tmp_path, monkeypatch, mis
         "worlds": (specs, None),
         "both": (None, None),
     }[missing]
-    with pytest.raises(EvaluationError, match="--worlds-root"):
+    with pytest.raises(EvaluationError, match="livingproof-worlds package is available"):
         catalog_inputs(recorded, *given)
 
 
