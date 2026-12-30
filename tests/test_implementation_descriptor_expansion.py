@@ -50,16 +50,16 @@ def _root_tail(combo: frozenset) -> list[str]:
 
 
 @pytest.mark.parametrize("combo", COMBINATIONS, ids=_ids)
-def test_trial_argv_has_a_root_flag_only_when_that_root_is_given(combo) -> None:
+def test_trial_argv_never_passes_a_catalog_root(combo) -> None:
     values = {"evidence_manifest": "/m.json", "result_dir": "/out"}
     values.update({name: f"/{name}" for name in combo})
     argv = _expand(_descriptor()["arguments"], values)
-    assert argv == ["/m.json", "--out", "/out", *_root_tail(combo)]
+    assert argv == ["/m.json", "--out", "/out"]
     assert not any("{" in part for part in argv)
 
 
 @pytest.mark.parametrize("combo", COMBINATIONS, ids=_ids)
-def test_media_argv_has_a_root_flag_only_when_that_root_is_given(combo) -> None:
+def test_media_argv_never_passes_a_catalog_root(combo) -> None:
     values = {
         "evidence_manifest": "/m.json",
         "media_dir": "/media",
@@ -68,16 +68,7 @@ def test_media_argv_has_a_root_flag_only_when_that_root_is_given(combo) -> None:
     }
     values.update({name: f"/{name}" for name in combo})
     argv = _expand(_descriptor()["media"]["arguments"], values)
-    assert argv == [
-        "/m.json",
-        "/media",
-        "/out",
-        *_root_tail(combo),
-        "--identity",
-        IDENTITY,
-    ]
-    assert "--world" not in argv
-    assert not any("{" in part for part in argv)
+    assert argv == ["/m.json", "/media", "/out", "--identity", IDENTITY]
 
 
 def test_media_expands_without_a_world_input() -> None:

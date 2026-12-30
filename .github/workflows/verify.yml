@@ -430,7 +430,7 @@ jobs:
           robot: unitree-g1
           sim: mujoco
           media: "false"
-      - name: Verify catalog-defaults parity, explicit-root precedence, and refusals
+      - name: Verify catalog-defaults parity and that checkout roots are ignored
         env:
           TEST_IMAGE: ${{ steps.prep.outputs.image }}
           INPUTS: ${{ steps.stage.outputs.inputs }}
@@ -548,8 +548,18 @@ jobs:
           assert len(no_eval["scenario"]["steps"]) == 4
           assert no_thr_bytes == ex_thr_bytes
           assert no_thr_doc["parameters"]["sha256"] == installed_params_sha
-          assert ov_thr_doc["parameters"]["sha256"] == override_params_sha
-          assert ov_thr_bytes != no_thr_bytes
+          # Checkout roots are ignored: the override roots hold a changed parameter file, but the
+          # run is graded from the scenario copy it recorded, the installed one.
+          assert override_params_sha != installed_params_sha
+          assert ov_thr_doc["parameters"]["sha256"] == installed_params_sha
+          assert ov_thr_bytes == no_thr_bytes
+          for run_json in (NO_ROOTS_RUN_JSON, EXPLICIT_RUN_JSON, OVERRIDE_RUN_JSON):
+              run_dir = Path(run_json).parent
+              recorded = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+              spec = (run_dir / "scenario" / "parameters.json").read_bytes()
+              assert hashlib.sha256(spec).hexdigest() == recorded["scenario"]["sha256"]
+              world = (run_dir / "world" / "world.json").read_bytes()
+              assert hashlib.sha256(world).hexdigest() == recorded["world"]["sha256"]
           assert ov_run["world"]["sha256"] == override_world_sha != expected_world_sha
 
           cli_no_dir = Path(os.environ["CLI_NO_ROOTS"])
@@ -561,23 +571,33 @@ jobs:
           assert no_files["thresholds.json"] == no_thr_bytes
           PY
 
-          check_refusal() {
-            local cfg="$1" needle="$2"
-            local name out output rc
+          # Roots that used to be refused (a parameter file for another revision, a world with
+          # another sha256) are ignored, and the run is graded from its recorded copies.
+          for cfg in "$INPUTS/bad-specs-override-config.json" "$INPUTS/bad-worlds-override-config.json"; do
             name=$(basename "$cfg" .json)
-            out="${RUNNER_TEMP}/catalog-refusal-${name}"
+            out="${RUNNER_TEMP}/catalog-ignored-${name}"
             rm -rf "$out"
-            set +e
-            output=$(livingproof verifier run --config "$cfg" --output "$out" --robot unitree-g1 --sim mujoco --no-media 2>&1)
-            rc=$?
-            set -e
-            echo "$output"
-            test "$rc" -eq 1
-            test ! -e "$out"
-            grep -Fq "$needle" <<< "$output"
-          }
-          check_refusal "$INPUTS/bad-specs-override-config.json" "9.9.9"
-          check_refusal "$INPUTS/bad-worlds-override-config.json" "sha256"
+            livingproof verifier run --config "$cfg" --output "$out" --robot unitree-g1 --sim mujoco --no-media
+            run_json=$(find "$out" -name run.json -path '*runs*' | head -n 1)
+            test -f "$run_json"
+            python3 - "$run_json" "$NO_ROOTS_RUN_JSON" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          def steps(run_json):
+              run_dir = Path(run_json).parent
+              doc = json.loads(Path(run_json).read_text(encoding="utf-8"))
+              art = next(
+                  a for a in doc["artifacts"]
+                  if a["role"] == "evaluator-result" and a["producer"] == "livingproof-scenario"
+              )
+              result = json.loads((run_dir / art["path"]).read_text(encoding="utf-8"))
+              return [(s["id"], s["verdict"]) for s in result["scenario"]["steps"]]
+
+          assert steps(sys.argv[1]) == steps(sys.argv[2])
+          PY
+          done
       - name: Stage no-roots results for report-action
         run: |
           set -euo pipefail

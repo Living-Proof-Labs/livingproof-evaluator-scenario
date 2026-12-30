@@ -536,6 +536,25 @@ def _write_run(tmp_path: Path, observations, checks, w, parameters):
         },
     }
     (run / "manifest.json").write_text(json.dumps(manifest))
+    # The run records its scenario and world copies, as livingproof-verifier does (#276).
+    spec = (
+        specs_root / "specs" / "scenarios" / "terrain-scenario" / "parameters.json"
+    ).read_bytes()
+    (run / "scenario").mkdir()
+    (run / "scenario" / "parameters.json").write_bytes(spec)
+    (run / "world").mkdir()
+    (run / "world" / "world.json").write_bytes(world_bytes)
+    (run / "run.json").write_text(
+        json.dumps(
+            {
+                "scenario": {
+                    "id": "terrain-scenario",
+                    "version": "0.1.0",
+                    "sha256": hashlib.sha256(spec).hexdigest(),
+                }
+            }
+        )
+    )
     return run / "manifest.json", specs_root, worlds_root
 
 
