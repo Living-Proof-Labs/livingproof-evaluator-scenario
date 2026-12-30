@@ -17,6 +17,7 @@ GATE_NEEDS = [
     "manual",
     "system-test",
     "system-test-catalog-defaults",
+    "recorded-copies-demo",
 ]
 # Jobs that deliberately sit outside the gate: they run only after a merge to main.
 OUTSIDE_GATE = [

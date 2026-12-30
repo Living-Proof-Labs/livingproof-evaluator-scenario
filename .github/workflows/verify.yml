@@ -733,11 +733,11 @@ jobs:
           work="${RUNNER_TEMP}/recorded-copies-demo"
           rm -rf "$work"
           mkdir -p "$work"
-          python3 tools/recorded_copies_demo.py write-configs \
+          python3 .github/scripts/recorded_copies_demo.py write-configs \
             --fixtures fixtures/recorded-copies-demo \
             --catalog "${RUNNER_TEMP}/recorded-copies-catalog" \
             --work "$work"
-          cp tools/recorded_copies_demo.py "$work/"
+          cp .github/scripts/recorded_copies_demo.py "$work/"
           chmod -R a+rwX "$work" "${RUNNER_TEMP}/recorded-copies-catalog"
       - name: Run both scenarios with G1 in MuJoCo and the network disabled
         env:
