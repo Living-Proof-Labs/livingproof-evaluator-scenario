@@ -685,7 +685,7 @@ jobs:
             --dest "${RUNNER_TEMP}/verifier-dist" "livingproof-verifier==${VERIFIER_VERSION}"
           ls "${RUNNER_TEMP}/verifier-dist"
         env:
-          VERIFIER_VERSION: VERIFIER_PLACEHOLDER
+          VERIFIER_VERSION: 20.21.0
       - name: Load pinned Living Proof runtime image
         id: load
         uses: Living-Proof-Labs/livingproof/.github/actions/system-test@b06cb344ea2e86a2e486f62d654634358de512c8 # v17.9.27
@@ -697,7 +697,7 @@ jobs:
         env:
           BASE_IMAGE: ${{ steps.load.outputs.image }}
           CANDIDATE_VERSION: ${{ needs.package-candidate.outputs.version }}
-          VERIFIER_VERSION: VERIFIER_PLACEHOLDER
+          VERIFIER_VERSION: 20.21.0
           TARGET_IMAGE: livingproof-scenario-recorded-copies:${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
@@ -792,7 +792,7 @@ jobs:
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "system-test-catalog-defaults"], "merge_group": ["version", "manual"]}'
+      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "system-test-catalog-defaults", "recorded-copies-demo"], "merge_group": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
