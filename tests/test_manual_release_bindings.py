@@ -26,7 +26,6 @@ OTHER = "b" * 40
 EXPECTED_SKIPS = {
     "push": ["manual", "version"],
     "workflow_dispatch": [
-        "recorded-copies-demo",
         "system-test-catalog-defaults",
         "verify",
     ],

@@ -654,7 +654,7 @@ jobs:
   recorded-copies-demo:
     name: recorded copies demo (offline, G1 in MuJoCo)
     needs: [package-candidate]
-    if: ${{ !cancelled() && needs.package-candidate.result == 'success' && github.event_name != 'workflow_dispatch' }}
+    if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -801,7 +801,7 @@ jobs:
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "system-test-catalog-defaults", "recorded-copies-demo"], "merge_group": ["version", "manual"]}'
+      ALLOWED_SKIPS: '{"push": ["version", "manual"], "workflow_dispatch": ["verify", "system-test-catalog-defaults"], "merge_group": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
