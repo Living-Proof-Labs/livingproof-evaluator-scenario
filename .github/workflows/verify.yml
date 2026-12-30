@@ -652,13 +652,141 @@ jobs:
           assert (report_dir / "evaluators" / "livingproof-scenario" / "view" / "index.html").is_file()
           assert (report_dir / "evaluators" / "views.json").is_file()
           PY
+  recorded-copies-demo:
+    name: recorded copies demo (offline, G1 in MuJoCo)
+    needs: [package-candidate]
+    if: ${{ !cancelled() && needs.package-candidate.result == 'success' && github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - name: Download candidate distribution
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package-candidate.outputs.artifact-id }}
+          path: ${{ runner.temp }}/candidate-dist
+          merge-multiple: true
+      - name: Download the verifier release that records the scenario spec hash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/verifier-dist"
+          python3 -m pip download --quiet --no-deps --only-binary=:all: \
+            --dest "${RUNNER_TEMP}/verifier-dist" "livingproof-verifier==${VERIFIER_VERSION}"
+          ls "${RUNNER_TEMP}/verifier-dist"
+        env:
+          VERIFIER_VERSION: VERIFIER_PLACEHOLDER
+      - name: Load pinned Living Proof runtime image
+        id: load
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@b06cb344ea2e86a2e486f62d654634358de512c8 # v17.9.27
+        with:
+          step: load-image
+          image-ref: ghcr.io/living-proof-labs/livingproof:17.3.3@sha256:cae9d26bf9205b892cfc9aaad76d93997c9c0a1ad163c6a9ebe2e66e010a28ad
+      - name: Install the candidate evaluator and that verifier into the runtime image
+        id: prep
+        env:
+          BASE_IMAGE: ${{ steps.load.outputs.image }}
+          CANDIDATE_VERSION: ${{ needs.package-candidate.outputs.version }}
+          VERIFIER_VERSION: VERIFIER_PLACEHOLDER
+          TARGET_IMAGE: livingproof-scenario-recorded-copies:${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          cid="scenario-recorded-copies-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker rm -f "$cid" >/dev/null 2>&1 || true
+          docker create --name "$cid" --user 0:0 \
+            -e "CANDIDATE_VERSION=${CANDIDATE_VERSION}" \
+            -e "VERIFIER_VERSION=${VERIFIER_VERSION}" \
+            --entrypoint /bin/bash \
+            "$BASE_IMAGE" \
+            -euo pipefail -c '
+              /tmp/uv pip install --offline --no-cache --python /opt/livingproof/bin/python \
+                --no-deps --force-reinstall \
+                /tmp/candidate/livingproof_evaluator_scenario-*.whl \
+                /tmp/verifier/livingproof_verifier-*.whl
+              /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert version(\"livingproof-verifier\") == os.environ[\"VERIFIER_VERSION\"]; print(\"evaluator\", version(\"livingproof-evaluator-scenario\"), \"verifier\", version(\"livingproof-verifier\"))"
+              chmod -R a+rX /opt/livingproof
+              rm -rf /tmp/uv /tmp/candidate /tmp/verifier
+            '
+          docker cp "$(command -v uv)" "$cid:/tmp/uv"
+          docker cp "${RUNNER_TEMP}/candidate-dist" "$cid:/tmp/candidate"
+          docker cp "${RUNNER_TEMP}/verifier-dist" "$cid:/tmp/verifier"
+          docker start -a "$cid"
+          docker commit \
+            --change 'ENTRYPOINT ["livingproof"]' \
+            --change 'CMD ["--help"]' \
+            "$cid" "$TARGET_IMAGE" >/dev/null
+          docker rm -f "$cid" >/dev/null
+          echo "image=${TARGET_IMAGE}" >> "$GITHUB_OUTPUT"
+      - name: Write delivered catalog configs
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP}/recorded-copies-demo"
+          rm -rf "$work"
+          mkdir -p "$work"
+          python3 tools/recorded_copies_demo.py write-configs \
+            --fixtures fixtures/recorded-copies-demo \
+            --catalog "${RUNNER_TEMP}/recorded-copies-catalog" \
+            --work "$work"
+          cp tools/recorded_copies_demo.py "$work/"
+          chmod -R a+rwX "$work" "${RUNNER_TEMP}/recorded-copies-catalog"
+      - name: Run both scenarios with G1 in MuJoCo and the network disabled
+        env:
+          IMAGE: ${{ steps.prep.outputs.image }}
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP}/recorded-copies-demo"
+          catalog="${RUNNER_TEMP}/recorded-copies-catalog"
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "${RUNNER_TEMP}:${RUNNER_TEMP}" \
+            -w "$work" \
+            -e "CATALOG=${catalog}" \
+            --entrypoint /bin/bash \
+            "$IMAGE" \
+            -euo pipefail -c '
+              ls /sys/class/net
+              if /opt/livingproof/bin/python -c "import socket; socket.create_connection((\"1.1.1.1\", 443), 3)"; then
+                echo "network reachable" >&2
+                exit 1
+              fi
+              echo "outbound connection failed: network disabled"
+              for cfg in customer-config.json builtin-config.json; do
+                livingproof-verifier run --config "$cfg" --output out --robot unitree-g1 --sim mujoco --no-media
+              done
+              /opt/livingproof/bin/python recorded_copies_demo.py check --output out --catalog "$CATALOG" --regrade-dir regrade
+            '
+      - name: Upload offline run results
+        id: upload-results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: recorded-copies-results
+          path: ${{ runner.temp }}/recorded-copies-demo/out
+          if-no-files-found: error
+          retention-days: 14
+      - name: Render the recorded copies report
+        uses: Living-Proof-Labs/report-action@10d18ce64b24ab76542a3ca64db9d0eaac82f75d # v1.10.19
+        with:
+          target: ${{ github.repository }}#${{ steps.upload-results.outputs.artifact-id }}
+          artifact-name: recorded-copies-report
+          output: ${{ runner.temp }}/recorded-copies-report
+          image: ghcr.io/living-proof-labs/livingproof:17.3.1
+
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version, package-candidate, manual, system-test, system-test-catalog-defaults]
+    needs: [verify, version, package-candidate, manual, system-test, system-test-catalog-defaults, recorded-copies-demo]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}

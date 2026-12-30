@@ -46,6 +46,11 @@ jobs:
           release-tag: ${{ steps.release.outputs.tag }}
           release-commit: ${{ steps.release.outputs.commit }}
           allow-missing-release-bundle: 'true'
+          overlay-workflow: verify.yml
+          overlay-artifact: recorded-copies-report
+          overlay-subdir: reports
+          overlay-default-branch: 'true'
+          overlay-missing-message: The recorded copies report is not published for this revision yet.
           artifact-name: github-pages-previews-${{ github.run_attempt }}
           output-dir: ${{ runner.temp }}/combined-site
       - name: Wait for Pages artifact in REST API
