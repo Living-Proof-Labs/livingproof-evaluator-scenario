@@ -713,7 +713,12 @@ jobs:
                 --no-deps --force-reinstall \
                 /tmp/candidate/livingproof_evaluator_scenario-*.whl \
                 /tmp/verifier/livingproof_verifier-*.whl
-              /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert version(\"livingproof-verifier\") == os.environ[\"VERIFIER_VERSION\"]; print(\"evaluator\", version(\"livingproof-evaluator-scenario\"), \"verifier\", version(\"livingproof-verifier\"))"
+              # livingproof-sim-mujoco 9.6.0 builds any valid livingproof-world/0.4 spec, such as
+              # the delivered customer doorway world, without a per-version realization file.
+              /tmp/uv pip install --no-cache --python /opt/livingproof/bin/python \
+                "livingproof-sim-mujoco==9.6.0"
+              /tmp/uv pip check --python /opt/livingproof/bin/python
+              /opt/livingproof/bin/python -c "import os; from importlib.metadata import version; assert version(\"livingproof-evaluator-scenario\") == os.environ[\"CANDIDATE_VERSION\"]; assert version(\"livingproof-verifier\") == os.environ[\"VERIFIER_VERSION\"]; print(\"evaluator\", version(\"livingproof-evaluator-scenario\"), \"verifier\", version(\"livingproof-verifier\"), \"sim-mujoco\", version(\"livingproof-sim-mujoco\"))"
               chmod -R a+rX /opt/livingproof
               rm -rf /tmp/uv /tmp/candidate /tmp/verifier
             '
