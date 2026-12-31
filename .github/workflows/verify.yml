@@ -751,6 +751,8 @@ jobs:
       - name: Run both scenarios with G1 in MuJoCo and the network disabled
         env:
           IMAGE: ${{ steps.prep.outputs.image }}
+          WORKFLOW_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          WORKFLOW_CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           work="${RUNNER_TEMP}/recorded-copies-demo"
@@ -759,6 +761,8 @@ jobs:
             -v "${RUNNER_TEMP}:${RUNNER_TEMP}" \
             -w "$work" \
             -e "CATALOG=${catalog}" \
+            -e "LIVINGPROOF_VERIFIER_COMMIT=${WORKFLOW_COMMIT}" \
+            -e "LIVINGPROOF_VERIFIER_CI_RUN_URL=${WORKFLOW_CI_RUN_URL}" \
             --entrypoint /bin/bash \
             "$IMAGE" \
             -euo pipefail -c '
@@ -769,9 +773,17 @@ jobs:
               fi
               echo "outbound connection failed: network disabled"
               for cfg in customer-config.json builtin-config.json; do
-                livingproof-verifier run --config "$cfg" --output out --robot unitree-g1 --sim mujoco --no-media
+                livingproof-verifier run --config "$cfg" --output out --robot unitree-g1 --sim mujoco --no-media \
+                  --commit "$LIVINGPROOF_VERIFIER_COMMIT" \
+                  --ci-run-url "$LIVINGPROOF_VERIFIER_CI_RUN_URL"
               done
-              /opt/livingproof/bin/python recorded_copies_demo.py check --output out --catalog "$CATALOG" --regrade-dir regrade
+              /opt/livingproof/bin/python recorded_copies_demo.py check \
+                --output out \
+                --catalog "$CATALOG" \
+                --regrade-dir regrade \
+                --commit "$LIVINGPROOF_VERIFIER_COMMIT" \
+                --ci-run-url "$LIVINGPROOF_VERIFIER_CI_RUN_URL" \
+                --require-provenance
             '
       - name: Upload offline run results
         id: upload-results

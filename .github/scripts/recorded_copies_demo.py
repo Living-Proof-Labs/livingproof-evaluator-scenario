@@ -21,7 +21,20 @@ from pathlib import Path
 FORMAT = "livingproof-verifier-config/2.0.0"
 
 
-def write_configs(fixtures: Path, catalog: Path, work: Path) -> None:
+def _clean_optional(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
+def write_configs(
+    fixtures: Path,
+    catalog: Path,
+    work: Path,
+    commit: str | None = None,
+    ci_run_url: str | None = None,
+) -> None:
     catalog.mkdir(parents=True, exist_ok=True)
     shutil.copytree(fixtures / "scenarios", catalog / "scenarios", dirs_exist_ok=True)
     shutil.copytree(fixtures / "worlds", catalog / "worlds", dirs_exist_ok=True)
@@ -33,12 +46,19 @@ def write_configs(fixtures: Path, catalog: Path, work: Path) -> None:
         "robot_profile": "robot-profile.json",
         "configuration_profile": "configuration-profile.json",
     }
+    provenance: dict[str, str] = {}
+    clean_commit = _clean_optional(commit)
+    clean_url = _clean_optional(ci_run_url)
+    if clean_commit is not None:
+        provenance["commit"] = clean_commit
+    if clean_url is not None:
+        provenance["ci_run_url"] = clean_url
     cases = {
         "builtin": ("walk-hallway@0.2.0", "hallway-open", "0.2.0"),
         "customer": ("customer-doorway-80cm@0.1.0", "customer-doorway-80cm", "0.1.0"),
     }
     for name, (scenario, world, version) in cases.items():
-        config = {
+        config: dict[str, object] = {
             "format": FORMAT,
             "catalog": catalog_paths,
             "trial": {
@@ -49,6 +69,8 @@ def write_configs(fixtures: Path, catalog: Path, work: Path) -> None:
             },
             "evaluators": [{"descriptor": "evaluator.json"}],
         }
+        if provenance:
+            config["provenance"] = dict(provenance)
         (work / f"{name}-config.json").write_text(json.dumps(config, indent=2) + "\n")
 
 
@@ -65,7 +87,17 @@ def _scenario_result(run_dir: Path, run_doc: dict) -> dict:
     return json.loads((run_dir / artifact["path"]).read_text(encoding="utf-8"))
 
 
-def check(output: Path, catalog: Path, regrade_dir: Path) -> int:
+def check(
+    output: Path,
+    catalog: Path,
+    regrade_dir: Path,
+    *,
+    expected_commit: str | None = None,
+    expected_ci_run_url: str | None = None,
+    require_provenance: bool = False,
+) -> int:
+    expected_commit = _clean_optional(expected_commit)
+    expected_ci_run_url = _clean_optional(expected_ci_run_url)
     runs = sorted(output.rglob("run.json"))
     if len(runs) != 2:
         print(f"expected two runs, found {len(runs)}", file=sys.stderr)
@@ -76,6 +108,31 @@ def check(output: Path, catalog: Path, regrade_dir: Path) -> int:
         run_doc = json.loads(run_json.read_text(encoding="utf-8"))
         scenario_id = run_doc["scenario"]["id"]
         seen.add(scenario_id)
+        raw_provenance = run_doc.get("provenance")
+        provenance = raw_provenance if isinstance(raw_provenance, dict) else {}
+        commit = provenance.get("commit")
+        ci_run_url = provenance.get("ci_run_url")
+        if require_provenance:
+            if not isinstance(commit, str) or not commit.strip():
+                print(f"{scenario_id}: provenance.commit is missing", file=sys.stderr)
+                return 1
+            if not isinstance(ci_run_url, str) or not ci_run_url.strip():
+                print(f"{scenario_id}: provenance.ci_run_url is missing", file=sys.stderr)
+                return 1
+        if expected_commit is not None and commit != expected_commit:
+            print(
+                f"{scenario_id}: provenance.commit {commit!r} does not match expected "
+                f"{expected_commit!r}",
+                file=sys.stderr,
+            )
+            return 1
+        if expected_ci_run_url is not None and ci_run_url != expected_ci_run_url:
+            print(
+                f"{scenario_id}: provenance.ci_run_url {ci_run_url!r} does not match expected "
+                f"{expected_ci_run_url!r}",
+                file=sys.stderr,
+            )
+            return 1
         recorded_scenario = run_dir / "scenario" / "parameters.json"
         recorded_world = run_dir / "world" / "world.json"
         if _sha256(recorded_scenario) != run_doc["scenario"]["sha256"]:
@@ -145,15 +202,33 @@ def main(argv: list[str] | None = None) -> int:
     write.add_argument("--fixtures", type=Path, required=True)
     write.add_argument("--catalog", type=Path, required=True)
     write.add_argument("--work", type=Path, required=True)
+    write.add_argument("--commit")
+    write.add_argument("--ci-run-url")
     chk = sub.add_parser("check")
     chk.add_argument("--output", type=Path, required=True)
     chk.add_argument("--catalog", type=Path, required=True)
     chk.add_argument("--regrade-dir", type=Path, required=True)
+    chk.add_argument("--commit")
+    chk.add_argument("--ci-run-url")
+    chk.add_argument("--require-provenance", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "write-configs":
-        write_configs(args.fixtures, args.catalog, args.work)
+        write_configs(
+            args.fixtures,
+            args.catalog,
+            args.work,
+            commit=args.commit,
+            ci_run_url=args.ci_run_url,
+        )
         return 0
-    return check(args.output, args.catalog, args.regrade_dir)
+    return check(
+        args.output,
+        args.catalog,
+        args.regrade_dir,
+        expected_commit=_clean_optional(args.commit),
+        expected_ci_run_url=_clean_optional(args.ci_run_url),
+        require_provenance=args.require_provenance,
+    )
 
 
 if __name__ == "__main__":
