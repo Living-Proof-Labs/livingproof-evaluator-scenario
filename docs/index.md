@@ -49,3 +49,12 @@ alongside the rolling overlay at
 forward from the live site using the default retention limit of 10 unprotected
 versions and the 950 MB site size guard. Releases without that artifact and pull
 request preview deployments preserve the published versioned reports directory.
+
+Retained versioned release reports:
+[v2.9.1](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/reports/2.9.1/index.html)
+(published by [Verify run 52978964977](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/actions/runs/52978964977),
+which replaced the initial `v2.9.0` bootstrap before carry-forward was enabled)
+and
+[v2.10.0](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/reports/2.10.0/index.html)
+(published by [Verify run 52980591248](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/actions/runs/52980591248)
+with `previous-site` carry-forward enabled).
