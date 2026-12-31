@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from livingproof_evaluator_scenario import __main__ as cli
+from livingproof_evaluator_scenario.result import grade_trial
 from test_recorded_copies import _recorded_run
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +68,7 @@ def _stage_output(
     )
     builtin_result = json.loads((builtin_out / "centre.json").read_text(encoding="utf-8"))
     builtin_doc = json.loads((output / "runs" / "builtin" / "run.json").read_text(encoding="utf-8"))
-    builtin_doc["verdict"] = builtin_result["verdict"]
+    builtin_doc["verdict"] = grade_trial(builtin_result["scenario"]["steps"])
     if include_provenance:
         builtin_doc["provenance"] = {"commit": commit, "ci_run_url": ci_run_url}
     else:
@@ -105,7 +106,7 @@ def _stage_output(
     )
     shutil.copy(customer_out / "private.json", customer_run / "result.json")
     customer_result = json.loads((customer_out / "private.json").read_text(encoding="utf-8"))
-    customer_doc["verdict"] = customer_result["verdict"]
+    customer_doc["verdict"] = grade_trial(customer_result["scenario"]["steps"])
     customer_doc["artifacts"] = [
         a for a in customer_doc["artifacts"] if a["role"] != "evaluator-result"
     ] + [{"role": "evaluator-result", "producer": "livingproof-scenario", "path": "result.json"}]
