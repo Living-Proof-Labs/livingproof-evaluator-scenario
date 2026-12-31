@@ -72,6 +72,7 @@ jobs:
         if: steps.release.outputs.has-release == 'true'
         env:
           MANUAL_VERSION: ${{ steps.release.outputs.version }}
+          MANUAL_PACKAGE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           task docs:build
           task docs:verify

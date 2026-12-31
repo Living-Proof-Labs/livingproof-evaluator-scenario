@@ -69,8 +69,12 @@ def test_versioned_reports_carry_forward_and_preserve_previous() -> None:
 
     previews_text = (WORKFLOWS / "manual-previews.yml").read_text()
     assert "build-manual@" not in previews_text
+    sync_step = _step_block(previews_text, "Sync project dependencies for released manual")
+    assert "SETUPTOOLS_SCM_PRETEND_VERSION: ${{ steps.release.outputs.version }}" in sync_step
+    assert "task setup" in sync_step
     build = _step_block(previews_text, "Build and verify released manual from verified tag")
     assert "MANUAL_VERSION: ${{ steps.release.outputs.version }}" in build
+    assert "MANUAL_PACKAGE_VERSION: ${{ steps.release.outputs.version }}" in build
     assert "task docs:build" in build
     assert "task docs:verify" in build
 
