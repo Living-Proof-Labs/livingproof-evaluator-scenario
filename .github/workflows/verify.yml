@@ -824,12 +824,16 @@ jobs:
 
           report_dir = Path(os.environ["REPORT_DIR"])
           expected_version = os.environ["CANDIDATE_VERSION"]
+          assert expected_version, "CANDIDATE_VERSION must be non-empty"
           views_path = report_dir / "evaluators" / "views.json"
           assert views_path.is_file(), views_path
           views = json.loads(views_path.read_text(encoding="utf-8"))
+          assert views.get("format") == "livingproof-evaluator-views/0", views
           scenario_view = views["views"]["livingproof-scenario"]
+          assert scenario_view.get("entry") == "evaluators/livingproof-scenario/view/index.html", scenario_view
           assert scenario_view["package"] == "livingproof-evaluator-scenario", scenario_view
           assert scenario_view["version"] == expected_version, (scenario_view, expected_version)
+          assert "index.html" in scenario_view["files"], scenario_view
           view_root = report_dir / "evaluators" / "livingproof-scenario" / "view"
           assert (view_root / "index.html").is_file(), view_root
           for rel, expected_sha in scenario_view["files"].items():

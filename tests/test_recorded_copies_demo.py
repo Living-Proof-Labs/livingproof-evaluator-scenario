@@ -280,5 +280,7 @@ def test_recorded_copies_demo_workflow_overlays_candidate_view_for_report() -> N
     assert "wheel-dir: ${{ runner.temp }}/candidate-dist" in section
     assert "image: ${{ steps.report-image.outputs.image }}" in section
     assert "CANDIDATE_VERSION: ${{ needs.package-candidate.outputs.version }}" in section
+    assert 'views.get("format") == "livingproof-evaluator-views/0"' in section
     assert 'views["views"]["livingproof-scenario"]' in section
     assert 'scenario_view["version"] == expected_version' in section
+    assert '"index.html" in scenario_view["files"]' in section
