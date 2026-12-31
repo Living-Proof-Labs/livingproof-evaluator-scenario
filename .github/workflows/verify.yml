@@ -55,7 +55,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@69f16ab7687c9876f852408ebda34790c08775af # v1.4.13
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@d3254ba995c77f2e0a1729170e87933ac422144e # v1.4.14
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_scenario
@@ -174,7 +174,7 @@ jobs:
       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@f6573317d9cf29e49bfd202e32b669cb5af0f1d9 # v1.5.34
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@2855bcd6c1f9cf2ff675f5111dfc988beb004a50 # v1.5.35
     with:
       replay-tag: ${{ inputs.release_tag || '' }}
   manual:
@@ -891,7 +891,7 @@ jobs:
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@f6573317d9cf29e49bfd202e32b669cb5af0f1d9 # v1.5.34
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@2855bcd6c1f9cf2ff675f5111dfc988beb004a50 # v1.5.35
     with:
       draft-release: true
   package-release:
@@ -943,7 +943,7 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=all)"
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@69f16ab7687c9876f852408ebda34790c08775af # v1.4.13
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@d3254ba995c77f2e0a1729170e87933ac422144e # v1.4.14
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_scenario
@@ -1031,7 +1031,7 @@ jobs:
       group: scenario-pypi-queue-${{ github.sha }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@69f16ab7687c9876f852408ebda34790c08775af # v1.4.13
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@d3254ba995c77f2e0a1729170e87933ac422144e # v1.4.14
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
