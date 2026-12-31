@@ -78,7 +78,13 @@ def test_versioned_reports_carry_forward_and_preserve_previous() -> None:
     assert "task docs:build" in build
     resolve_st = _step_block(previews_text, "Resolve released system-test report artifact")
     assert "scenario-candidate-report-pass-" in resolve_st
+    assert "run-id={run_id}" in resolve_st
     include_st = _step_block(previews_text, "Include released system-test report")
+    assert "repository: ${{ github.repository }}" in include_st
+    assert "run-id: ${{ steps.system-test.outputs.run-id }}" in include_st
+    assert "github-token: ${{ github.token }}" in include_st
+    assert "artifact-ids: ${{ steps.system-test.outputs.artifact-id }}" in include_st
+    assert "merge-multiple: true" in include_st
     assert "path: artifacts/site/system-test" in include_st
     verify = _step_block(previews_text, "Verify released manual from verified tag")
     assert "task docs:verify" in verify

@@ -103,7 +103,7 @@ jobs:
               "branch": "main",
               "head_sha": sha,
               "status": "completed",
-              "per_page": 20,
+              "per_page": 100,
           })
           runs = get(f"https://api.github.com/repos/{repo}/actions/workflows/verify.yml/runs?{query}")
           for run in runs.get("workflow_runs", []):
@@ -116,9 +116,10 @@ jobs:
               artifacts = get(f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/artifacts?{art_q}")
               for art in artifacts.get("artifacts", []):
                   if art.get("name") == expected and art.get("expired") is False:
-                      with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                      with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
                           out.write(f"artifact-id={art['id']}\n")
-                      print(f"Resolved {expected} ({art['id']})")
+                          out.write(f"run-id={run_id}\n")
+                      print(f"Resolved {expected} ({art['id']}) from run {run_id}")
                       raise SystemExit(0)
           raise SystemExit(
               f"No unexpired scenario-candidate-report-pass artifact found for passing push Verify run at {sha}"
@@ -128,6 +129,9 @@ jobs:
         if: steps.release.outputs.has-release == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.system-test.outputs.run-id }}
+          github-token: ${{ github.token }}
           artifact-ids: ${{ steps.system-test.outputs.artifact-id }}
           merge-multiple: true
           path: artifacts/site/system-test
