@@ -36,3 +36,16 @@ Evaluated trials emit plain step titles, one-line descriptions, step timing/meas
 details, and a top-down `path-map.svg` diagram rendered inside Living Proof Labs capability
 reports. See the [report view guide](evaluator-view.md) for the rendered map, check cards,
 and `livingproof-view/1` packaging details.
+
+## Versioned reports
+
+Each release with an available `recorded-copies-report` artifact (the offline
+G1 in MuJoCo recorded-copies demo) publishes it at
+[Reports by version](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/reports/),
+with stable per-version links (while retained) at
+`/livingproof-evaluator-scenario/reports/<version>/index.html#run=<uuid>`
+alongside the rolling overlay at
+`/livingproof-evaluator-scenario/docs/reports/`. Earlier versions are carried
+forward from the live site using the default retention limit of 10 unprotected
+versions and the 950 MB site size guard. Releases without that artifact and pull
+request preview deployments preserve the published versioned reports directory.

@@ -338,10 +338,12 @@ def test_pr_preview_and_release_bundle_contracts():
 
     previews_yml = (WORKFLOWS / "manual-previews.yml").read_text()
     _assert_pinned_publisher_action(previews_yml, "resolve-latest-release")
-    _assert_pinned_publisher_action(previews_yml, "build-manual")
+    assert "task docs:build" in previews_yml
+    assert "task docs:verify" in previews_yml
+    assert "build-manual@" not in previews_yml
     _assert_pinned_publisher_action(previews_yml, "publish-pr-previews")
     assert "preview-workflow: verify.yml" in previews_yml
-    assert "main-dir: artifacts/manual/html" in previews_yml
+    assert "main-dir: artifacts/site" in previews_yml
     assert "release-workflow:" not in previews_yml
     assert "upload-pages-artifact" not in previews_yml
     assert "steps.assemble.outputs.published == 'true'" in previews_yml

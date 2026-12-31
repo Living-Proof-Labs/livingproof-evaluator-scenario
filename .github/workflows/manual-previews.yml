@@ -45,21 +45,43 @@ jobs:
         env:
           RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
         run: test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
-      - name: Build released manual from verified tag
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         if: steps.release.outputs.has-release == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
         with:
-          mode: release
-          version: ${{ steps.release.outputs.version }}
-          release-tag: ${{ steps.release.outputs.tag }}
-          source-commit: ${{ steps.release.outputs.commit }}
+          python-version: '3.12'
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        if: steps.release.outputs.has-release == 'true'
+        with:
+          version: '3.54.0'
+      - name: Sync project dependencies for released manual
+        if: steps.release.outputs.has-release == 'true'
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          task setup
+          uv sync --locked --no-python-downloads --reinstall-package livingproof-evaluator-scenario
+      - name: Install locked docs tooling
+        if: steps.release.outputs.has-release == 'true'
+        run: task docs:setup
+      - name: Stage shared docs theme
+        if: steps.release.outputs.has-release == 'true'
+        uses: Living-Proof-Labs/living-proof-labs.github.io@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
+        with:
+          destination: artifacts/docs-brand.css
+      - name: Build and verify released manual from verified tag
+        if: steps.release.outputs.has-release == 'true'
+        env:
+          MANUAL_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          task docs:build
+          task docs:verify
       - name: Preserve published versioned reports
         if: steps.release.outputs.has-release == 'true'
         uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
         with:
           preserve-previous: 'true'
           previous-site: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/
-          output: ${{ github.workspace }}/artifacts/manual/html/reports
+          output: ${{ github.workspace }}/artifacts/site/reports
           upload-artifact: 'false'
           image: ghcr.io/living-proof-labs/livingproof:17.9.36@sha256:4f11954dba220fd7c687505776359d7bf507995265c1e865d1965ee2182c21a8
           reporter-version: '5.23.0'
@@ -69,7 +91,7 @@ jobs:
         if: steps.release.outputs.has-release == 'true'
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
         with:
-          main-dir: artifacts/manual/html
+          main-dir: artifacts/site
           preview-workflow: verify.yml
           overlay-workflow: verify.yml
           overlay-artifact: recorded-copies-report

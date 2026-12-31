@@ -30,8 +30,11 @@ def _job_block(text: str, job: str) -> str:
     return match.group(1)
 
 
-def test_versioned_reports_cutover_and_preserve_previous() -> None:
+def test_versioned_reports_carry_forward_and_preserve_previous() -> None:
     report_prefix = "Living-Proof-Labs/report-action@"
+    previous_site = (
+        "previous-site: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/"
+    )
     deploy_text = _job_block((WORKFLOWS / "verify.yml").read_text(), "deploy")
     assert "recorded-copies-demo" in deploy_text.splitlines()[1]
 
@@ -40,34 +43,42 @@ def test_versioned_reports_cutover_and_preserve_previous() -> None:
     assert "continue-on-error: true" in download
     assert "path: ${{ runner.temp }}/scenario-release-viewer" in download
 
-    publish = _step_block(deploy_text, "Publish initial versioned release reports")
+    publish = _step_block(deploy_text, "Publish versioned release reports")
+    preserve_release = _step_block(deploy_text, "Preserve published versioned reports")
     pin_match = re.search(rf"uses:\s+{re.escape(report_prefix)}([0-9a-f]{{40}})\b", publish)
     assert pin_match is not None
     pin = pin_match.group(1)
     assert "if: steps.download-report.outcome == 'success'" in publish
     assert "viewer-dir: ${{ runner.temp }}/scenario-release-viewer" in publish
     assert "report-version: ${{ env.MANUAL_VERSION }}" in publish
-    assert "output: ${{ runner.temp }}/release-manual/reports" in publish
-    assert "upload-artifact: 'false'" in publish
-    assert "reporter-version: '5.23.0'" in publish
-    assert "results-version: '4.11.3'" in publish
-    assert "previous-site:" not in publish
+    assert "if: steps.download-report.outcome != 'success'" in preserve_release
+    assert "preserve-previous: 'true'" in preserve_release
+    for block in (publish, preserve_release):
+        assert f"uses: {report_prefix}{pin}" in block
+        assert previous_site in block
+        assert "output: ${{ runner.temp }}/release-manual/reports" in block
+        assert "upload-artifact: 'false'" in block
+        assert "reporter-version: '5.23.0'" in block
+        assert "results-version: '4.11.3'" in block
 
     assemble = _step_block(deploy_text, "Assemble open PR previews")
     assert "overlay-subdir: docs/reports" in assemble
-    assert deploy_text.index("- name: Publish initial versioned release reports") < (
-        deploy_text.index("- name: Assemble open PR previews")
-    )
+    assemble_idx = deploy_text.index("- name: Assemble open PR previews")
+    assert deploy_text.index("- name: Publish versioned release reports") < assemble_idx
+    assert deploy_text.index("- name: Preserve published versioned reports") < assemble_idx
 
     previews_text = (WORKFLOWS / "manual-previews.yml").read_text()
+    assert "build-manual@" not in previews_text
+    build = _step_block(previews_text, "Build and verify released manual from verified tag")
+    assert "MANUAL_VERSION: ${{ steps.release.outputs.version }}" in build
+    assert "task docs:build" in build
+    assert "task docs:verify" in build
+
     preserve = _step_block(previews_text, "Preserve published versioned reports")
     assert f"uses: {report_prefix}{pin}" in preserve
     assert "preserve-previous: 'true'" in preserve
-    assert (
-        "previous-site: https://docs.livingprooflabs.com/livingproof-evaluator-scenario/"
-        in preserve
-    )
-    assert "output: ${{ github.workspace }}/artifacts/manual/html/reports" in preserve
+    assert previous_site in preserve
+    assert "output: ${{ github.workspace }}/artifacts/site/reports" in preserve
     assert "upload-artifact: 'false'" in preserve
     assert "reporter-version: '5.23.0'" in preserve
     assert "results-version: '4.11.3'" in preserve
@@ -75,6 +86,7 @@ def test_versioned_reports_cutover_and_preserve_previous() -> None:
     preview_assemble = _step_block(
         previews_text, "Assemble the released manual and open PR previews"
     )
+    assert "main-dir: artifacts/site" in preview_assemble
     assert "overlay-subdir: docs/reports" in preview_assemble
     assert previews_text.index(
         "- name: Preserve published versioned reports"
