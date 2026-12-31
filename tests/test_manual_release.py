@@ -135,7 +135,13 @@ def test_release_follows_verification_and_the_manual_follows_the_release():
 
 def test_deploy_is_after_the_published_release_of_the_manual_version():
     deploy = job(VERIFY, "deploy")
-    assert needs(deploy) == {"manual", "manual-release", "release", "publish-release"}
+    assert needs(deploy) == {
+        "manual",
+        "manual-release",
+        "release",
+        "publish-release",
+        "recorded-copies-demo",
+    }
     when = condition(deploy)
     for binding in (
         "github.ref == 'refs/heads/main'",
