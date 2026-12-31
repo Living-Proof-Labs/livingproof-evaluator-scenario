@@ -33,7 +33,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.9.31-development@sha256:94c303ec4f492027544c6a73ed40dfe10db78c9485a2f2f590a577c969bc8d45
+      image: ghcr.io/living-proof-labs/livingproof:17.9.33-development@sha256:b2581e561be3c51bacd0b2dff68f76c4af85f0df728033af0923113b4b24314c
       options: --user root
     defaults:
       run:
@@ -55,7 +55,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@3eb4692fd4a036a26d94fa10776da1e7db6a1fd3 # v1.4.11
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@8d0ecb1ce7d4f0239622cf24e6de04314d25dafe # v1.4.12
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_scenario
@@ -174,7 +174,7 @@ jobs:
       (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@29fb98554a4b46234da72b0cca2cd95cc6df4390 # v1.5.32
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@244c1c8ada5ec28db4ace5be1e7e67e5678f1b8d # v1.5.33
     with:
       replay-tag: ${{ inputs.release_tag || '' }}
   manual:
@@ -201,7 +201,7 @@ jobs:
     name: system-test
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
-    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
     permissions:
       contents: read
       actions: read
@@ -268,7 +268,7 @@ jobs:
           printf '%s  %s\n' "$WHEEL_SHA256" "$WHEEL" | sha256sum --strict -c -
       - name: Load pinned Living Proof runtime image
         id: load
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
         with:
           step: load-image
           image-ref: ghcr.io/living-proof-labs/livingproof:17.3.3@sha256:cae9d26bf9205b892cfc9aaad76d93997c9c0a1ad163c6a9ebe2e66e010a28ad
@@ -308,7 +308,7 @@ jobs:
           docker rm -f "$cid" >/dev/null
           echo "image=${TARGET_IMAGE}" >> "$GITHUB_OUTPUT"
       - name: Put tested image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
         with:
           step: setup-shim
           image: ${{ steps.prep.outputs.image }}
@@ -687,7 +687,7 @@ jobs:
           VERIFIER_VERSION: 20.21.0
       - name: Load pinned Living Proof runtime image
         id: load
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
         with:
           step: load-image
           image-ref: ghcr.io/living-proof-labs/livingproof:17.3.3@sha256:cae9d26bf9205b892cfc9aaad76d93997c9c0a1ad163c6a9ebe2e66e010a28ad
@@ -795,7 +795,7 @@ jobs:
           retention-days: 14
       - name: Overlay candidate evaluator onto report image
         id: report-image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
         with:
           step: prepare-image
           base-image: ghcr.io/living-proof-labs/livingproof:17.9.31@sha256:90a9205cf9ea87b10c3b130a1e66af0e8ca93791c2c07ca31d6cc7fe8e9aaf92
@@ -891,7 +891,7 @@ jobs:
       github.repository == 'Living-Proof-Labs/livingproof-evaluator-scenario' && github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@29fb98554a4b46234da72b0cca2cd95cc6df4390 # v1.5.32
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@244c1c8ada5ec28db4ace5be1e7e67e5678f1b8d # v1.5.33
     with:
       draft-release: true
   package-release:
@@ -909,7 +909,7 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.9.31-development@sha256:94c303ec4f492027544c6a73ed40dfe10db78c9485a2f2f590a577c969bc8d45
+      image: ghcr.io/living-proof-labs/livingproof:17.9.33-development@sha256:b2581e561be3c51bacd0b2dff68f76c4af85f0df728033af0923113b4b24314c
       options: --user root
     defaults:
       run:
@@ -943,7 +943,7 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=all)"
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@3eb4692fd4a036a26d94fa10776da1e7db6a1fd3 # v1.4.11
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@8d0ecb1ce7d4f0239622cf24e6de04314d25dafe # v1.4.12
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_scenario
@@ -999,7 +999,7 @@ jobs:
           printf '%s  SHA256SUMS\n' "$CHECKSUM_DIGEST" | sha256sum --check --strict
           sha256sum --check --strict SHA256SUMS
       - name: Publish verified distributions and verify anonymous downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@8a5fbd231930689b53dbcd43b7e65818b8c394cb # v10.0.65
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@ed7c5aad2be900a94db9f2b8211c887b5ef316f2 # v10.0.66
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -1031,7 +1031,7 @@ jobs:
       group: scenario-pypi-queue-${{ github.sha }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@3eb4692fd4a036a26d94fa10776da1e7db6a1fd3 # v1.4.11
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@8d0ecb1ce7d4f0239622cf24e6de04314d25dafe # v1.4.12
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
@@ -1225,7 +1225,7 @@ jobs:
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
         id: assemble
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@29320e52986dbdea51db144dc312be1d42825ce8 # v2.11.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@9134867a005009d3e222af7819d2f437d55e8757 # v2.13.0
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: verify.yml
@@ -1285,7 +1285,7 @@ jobs:
               raise SystemExit(f'Pages artifact {name} ({artifact_id}) did not appear in REST API')
           PY
       - if: steps.assemble.outputs.published == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@29320e52986dbdea51db144dc312be1d42825ce8 # v2.11.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@9134867a005009d3e222af7819d2f437d55e8757 # v2.13.0
         id: deployment
         with:
           artifact_name: github-pages-deploy-${{ github.run_attempt }}
