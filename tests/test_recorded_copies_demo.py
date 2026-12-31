@@ -38,6 +38,7 @@ def _stage_output(
     *,
     commit: str | None = None,
     ci_run_url: str | None = None,
+    include_provenance: bool = True,
 ) -> tuple[Path, Path]:
     catalog = tmp_path / "catalog"
     shutil.copytree(FIXTURES / "scenarios", catalog / "scenarios")
@@ -64,17 +65,33 @@ def _stage_output(
         builtin_out / "centre.json",
         output / "runs" / "builtin" / "result.json",
     )
+    builtin_result = json.loads((builtin_out / "centre.json").read_text(encoding="utf-8"))
     builtin_doc = json.loads((output / "runs" / "builtin" / "run.json").read_text(encoding="utf-8"))
-    builtin_doc["provenance"] = {"commit": commit, "ci_run_url": ci_run_url}
+    builtin_doc["verdict"] = builtin_result["verdict"]
+    if include_provenance:
+        builtin_doc["provenance"] = {"commit": commit, "ci_run_url": ci_run_url}
+    else:
+        builtin_doc.pop("provenance", None)
     builtin_doc["artifacts"] = [
         {"role": "evaluator-result", "producer": "livingproof-scenario", "path": "result.json"}
     ]
-    (output / "runs" / "builtin" / "run.json").write_text(json.dumps(builtin_doc), encoding="utf-8")
+    (output / "runs" / "builtin" / "run.json").write_text(
+        json.dumps(builtin_doc), encoding="utf-8"
+    )
 
     customer_run = output / "runs" / "customer"
     shutil.copytree(PRIVATE, customer_run)
     delivered_spec = catalog / "scenarios" / "customer-doorway-80cm" / "parameters.json"
     (customer_run / "scenario" / "parameters.json").write_bytes(delivered_spec.read_bytes())
+    customer_doc = json.loads((customer_run / "run.json").read_text(encoding="utf-8"))
+    customer_doc["scenario"]["sha256"] = _sha256(customer_run / "scenario" / "parameters.json")
+    if include_provenance:
+        customer_doc["provenance"]["commit"] = commit
+        customer_doc["provenance"]["ci_run_url"] = ci_run_url
+    else:
+        customer_doc.pop("provenance", None)
+    (customer_run / "run.json").write_text(json.dumps(customer_doc), encoding="utf-8")
+
     customer_out = tmp_path / "customer_eval"
     assert (
         cli.main(
@@ -89,10 +106,8 @@ def _stage_output(
         == 0
     )
     shutil.copy(customer_out / "private.json", customer_run / "result.json")
-    customer_doc = json.loads((customer_run / "run.json").read_text(encoding="utf-8"))
-    customer_doc["scenario"]["sha256"] = _sha256(customer_run / "scenario" / "parameters.json")
-    customer_doc["provenance"]["commit"] = commit
-    customer_doc["provenance"]["ci_run_url"] = ci_run_url
+    customer_result = json.loads((customer_out / "private.json").read_text(encoding="utf-8"))
+    customer_doc["verdict"] = customer_result["verdict"]
     customer_doc["artifacts"] = [
         a for a in customer_doc["artifacts"] if a["role"] != "evaluator-result"
     ] + [{"role": "evaluator-result", "producer": "livingproof-scenario", "path": "result.json"}]
@@ -109,6 +124,24 @@ def test_write_configs_records_optional_provenance(tmp_path: Path) -> None:
         cfg = json.loads((work / f"{name}-config.json").read_text(encoding="utf-8"))
         assert "provenance" not in cfg
 
+    done = _cli(
+        "write-configs",
+        "--fixtures",
+        FIXTURES,
+        "--catalog",
+        catalog,
+        "--work",
+        work,
+        "--commit",
+        "   ",
+        "--ci-run-url",
+        "\t",
+    )
+    assert done.returncode == 0, done.stderr
+    for name in ("builtin", "customer"):
+        cfg = json.loads((work / f"{name}-config.json").read_text(encoding="utf-8"))
+        assert "provenance" not in cfg
+
     commit = "0123456789abcdef0123456789abcdef01234567"
     run_url = "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/actions/runs/999"
     done = _cli(
@@ -120,9 +153,9 @@ def test_write_configs_records_optional_provenance(tmp_path: Path) -> None:
         "--work",
         work,
         "--commit",
-        commit,
+        f" {commit} ",
         "--ci-run-url",
-        run_url,
+        f" {run_url}\n",
     )
     assert done.returncode == 0, done.stderr
     for name in ("builtin", "customer"):
@@ -131,9 +164,7 @@ def test_write_configs_records_optional_provenance(tmp_path: Path) -> None:
 
 
 def test_check_verifies_provenance_commit_and_ci_run_url(tmp_path: Path) -> None:
-    output, catalog = _stage_output(tmp_path)
-    regrade = tmp_path / "regrade"
-
+    output, catalog = _stage_output(tmp_path / "null_prov")
     done = _cli(
         "check",
         "--output",
@@ -141,7 +172,23 @@ def test_check_verifies_provenance_commit_and_ci_run_url(tmp_path: Path) -> None
         "--catalog",
         catalog,
         "--regrade-dir",
-        regrade,
+        tmp_path / "regrade_null",
+        "--require-provenance",
+    )
+    assert done.returncode == 1
+    assert "provenance.commit is missing" in done.stderr
+
+    output_no_prov, catalog_no_prov = _stage_output(
+        tmp_path / "missing_prov", include_provenance=False
+    )
+    done = _cli(
+        "check",
+        "--output",
+        output_no_prov,
+        "--catalog",
+        catalog_no_prov,
+        "--regrade-dir",
+        tmp_path / "regrade_missing_prov",
         "--require-provenance",
     )
     assert done.returncode == 1
@@ -149,6 +196,22 @@ def test_check_verifies_provenance_commit_and_ci_run_url(tmp_path: Path) -> None
 
     commit = "abcdef0123456789abcdef0123456789abcdef01"
     run_url = "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/actions/runs/42"
+    output_no_url, catalog_no_url = _stage_output(
+        tmp_path / "missing_url", commit=commit, ci_run_url="  "
+    )
+    done = _cli(
+        "check",
+        "--output",
+        output_no_url,
+        "--catalog",
+        catalog_no_url,
+        "--regrade-dir",
+        tmp_path / "regrade_missing_url",
+        "--require-provenance",
+    )
+    assert done.returncode == 1
+    assert "provenance.ci_run_url is missing" in done.stderr
+
     output_ok, catalog_ok = _stage_output(tmp_path / "ok", commit=commit, ci_run_url=run_url)
     done = _cli(
         "check",
@@ -173,14 +236,30 @@ def test_check_verifies_provenance_commit_and_ci_run_url(tmp_path: Path) -> None
         "--catalog",
         catalog_ok,
         "--regrade-dir",
-        tmp_path / "regrade_bad",
+        tmp_path / "regrade_bad_commit",
         "--commit",
         "0" * 40,
         "--ci-run-url",
         run_url,
     )
     assert done.returncode == 1
-    assert "does not match expected" in done.stderr
+    assert "provenance.commit" in done.stderr and "does not match expected" in done.stderr
+
+    done = _cli(
+        "check",
+        "--output",
+        output_ok,
+        "--catalog",
+        catalog_ok,
+        "--regrade-dir",
+        tmp_path / "regrade_bad_url",
+        "--commit",
+        commit,
+        "--ci-run-url",
+        "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/actions/runs/999",
+    )
+    assert done.returncode == 1
+    assert "provenance.ci_run_url" in done.stderr and "does not match expected" in done.stderr
 
 
 def test_recorded_copies_demo_workflow_passes_provenance_without_network() -> None:

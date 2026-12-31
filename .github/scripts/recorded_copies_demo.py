@@ -96,6 +96,8 @@ def check(
     expected_ci_run_url: str | None = None,
     require_provenance: bool = False,
 ) -> int:
+    expected_commit = _clean_optional(expected_commit)
+    expected_ci_run_url = _clean_optional(expected_ci_run_url)
     runs = sorted(output.rglob("run.json"))
     if len(runs) != 2:
         print(f"expected two runs, found {len(runs)}", file=sys.stderr)
@@ -106,7 +108,8 @@ def check(
         run_doc = json.loads(run_json.read_text(encoding="utf-8"))
         scenario_id = run_doc["scenario"]["id"]
         seen.add(scenario_id)
-        provenance = run_doc.get("provenance") or {}
+        raw_provenance = run_doc.get("provenance")
+        provenance = raw_provenance if isinstance(raw_provenance, dict) else {}
         commit = provenance.get("commit")
         ci_run_url = provenance.get("ci_run_url")
         if require_provenance:
