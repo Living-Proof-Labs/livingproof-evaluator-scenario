@@ -75,9 +75,7 @@ def _stage_output(
     builtin_doc["artifacts"] = [
         {"role": "evaluator-result", "producer": "livingproof-scenario", "path": "result.json"}
     ]
-    (output / "runs" / "builtin" / "run.json").write_text(
-        json.dumps(builtin_doc), encoding="utf-8"
-    )
+    (output / "runs" / "builtin" / "run.json").write_text(json.dumps(builtin_doc), encoding="utf-8")
 
     customer_run = output / "runs" / "customer"
     shutil.copytree(PRIVATE, customer_run)
