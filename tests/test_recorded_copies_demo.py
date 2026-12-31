@@ -271,3 +271,14 @@ def test_recorded_copies_demo_workflow_passes_provenance_without_network() -> No
     assert "--commit" in section
     assert "--ci-run-url" in section
     assert "--require-provenance" in section
+
+
+def test_recorded_copies_demo_workflow_overlays_candidate_view_for_report() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    section = text.split("recorded-copies-demo:", 1)[1].split("\n  verification-gate:", 1)[0]
+    assert "step: prepare-image" in section
+    assert "wheel-dir: ${{ runner.temp }}/candidate-dist" in section
+    assert "image: ${{ steps.report-image.outputs.image }}" in section
+    assert "CANDIDATE_VERSION: ${{ needs.package-candidate.outputs.version }}" in section
+    assert 'views["views"]["livingproof-scenario"]' in section
+    assert 'scenario_view["version"] == expected_version' in section

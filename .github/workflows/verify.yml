@@ -793,16 +793,51 @@ jobs:
           path: ${{ runner.temp }}/recorded-copies-demo/out
           if-no-files-found: error
           retention-days: 14
+      - name: Overlay candidate evaluator onto report image
+        id: report-image
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        with:
+          step: prepare-image
+          base-image: ghcr.io/living-proof-labs/livingproof:17.9.31@sha256:90a9205cf9ea87b10c3b130a1e66af0e8ca93791c2c07ca31d6cc7fe8e9aaf92
+          wheel-dir: ${{ runner.temp }}/candidate-dist
+          target-image: livingproof-scenario-recorded-copies-report:${{ github.run_id }}-${{ github.run_attempt }}
       - name: Render the recorded copies report
         uses: Living-Proof-Labs/report-action@6d6fa9e91196ab461478bd907c1e0307e38fc2c3 # v1.11.1
         with:
           target: ${{ github.repository }}#${{ steps.upload-results.outputs.artifact-id }}
           artifact-name: recorded-copies-report
           output: ${{ runner.temp }}/recorded-copies-report
-          image: ghcr.io/living-proof-labs/livingproof:17.9.31@sha256:90a9205cf9ea87b10c3b130a1e66af0e8ca93791c2c07ca31d6cc7fe8e9aaf92
+          image: ${{ steps.report-image.outputs.image }}
           # Skip print/index.json requests without printable pages (livingproof-verifier#188).
           # Remove once the pinned livingproof image bundles livingproof-reporter >= 5.16.13.
           reporter-version: '5.16.13'
+      - name: Verify recorded copies report view version
+        env:
+          CANDIDATE_VERSION: ${{ needs.package-candidate.outputs.version }}
+          REPORT_DIR: ${{ runner.temp }}/recorded-copies-report
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          report_dir = Path(os.environ["REPORT_DIR"])
+          expected_version = os.environ["CANDIDATE_VERSION"]
+          views_path = report_dir / "evaluators" / "views.json"
+          assert views_path.is_file(), views_path
+          views = json.loads(views_path.read_text(encoding="utf-8"))
+          scenario_view = views["views"]["livingproof-scenario"]
+          assert scenario_view["package"] == "livingproof-evaluator-scenario", scenario_view
+          assert scenario_view["version"] == expected_version, (scenario_view, expected_version)
+          view_root = report_dir / "evaluators" / "livingproof-scenario" / "view"
+          assert (view_root / "index.html").is_file(), view_root
+          for rel, expected_sha in scenario_view["files"].items():
+              target = view_root / rel
+              assert target.is_file(), target
+              actual_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+              assert actual_sha == expected_sha, (rel, actual_sha, expected_sha)
+          PY
 
   verification-gate:
     name: Repository verification gate
