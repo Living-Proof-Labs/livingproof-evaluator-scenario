@@ -72,11 +72,29 @@ def test_versioned_reports_carry_forward_and_preserve_previous() -> None:
     sync_step = _step_block(previews_text, "Sync project dependencies for released manual")
     assert "SETUPTOOLS_SCM_PRETEND_VERSION: ${{ steps.release.outputs.version }}" in sync_step
     assert "task setup" in sync_step
-    build = _step_block(previews_text, "Build and verify released manual from verified tag")
+    build = _step_block(previews_text, "Build released manual from verified tag")
     assert "MANUAL_VERSION: ${{ steps.release.outputs.version }}" in build
     assert "MANUAL_PACKAGE_VERSION: ${{ steps.release.outputs.version }}" in build
     assert "task docs:build" in build
-    assert "task docs:verify" in build
+    resolve_st = _step_block(previews_text, "Resolve released system-test report artifact")
+    assert "scenario-candidate-report-pass-" in resolve_st
+    assert "run-id={run_id}" in resolve_st
+    include_st = _step_block(previews_text, "Include released system-test report")
+    assert "repository: ${{ github.repository }}" in include_st
+    assert "run-id: ${{ steps.system-test.outputs.run-id }}" in include_st
+    assert "github-token: ${{ github.token }}" in include_st
+    assert "artifact-ids: ${{ steps.system-test.outputs.artifact-id }}" in include_st
+    assert "merge-multiple: true" in include_st
+    assert "path: artifacts/site/system-test" in include_st
+    verify = _step_block(previews_text, "Verify released manual from verified tag")
+    assert "task docs:verify" in verify
+    assert (
+        previews_text.index("- name: Build released manual from verified tag")
+        < previews_text.index("- name: Resolve released system-test report artifact")
+        < previews_text.index("- name: Include released system-test report")
+        < previews_text.index("- name: Verify released manual from verified tag")
+        < previews_text.index("- name: Preserve published versioned reports")
+    )
 
     preserve = _step_block(previews_text, "Preserve published versioned reports")
     assert f"uses: {report_prefix}{pin}" in preserve
