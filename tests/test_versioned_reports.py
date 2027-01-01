@@ -78,20 +78,36 @@ def test_versioned_reports_carry_forward_and_preserve_previous() -> None:
     assert "task docs:build" in build
     resolve_st = _step_block(previews_text, "Resolve released system-test report artifact")
     assert "scenario-candidate-report-pass-" in resolve_st
+    assert "github-pages-v{version}-{sha}-{run_id}-{attempt}" in resolve_st
+    assert "source=system-test" in resolve_st
+    assert "source=pages-tar" in resolve_st
     assert "run-id={run_id}" in resolve_st
     include_st = _step_block(previews_text, "Include released system-test report")
+    assert "steps.system-test.outputs.source == 'system-test'" in include_st
     assert "repository: ${{ github.repository }}" in include_st
     assert "run-id: ${{ steps.system-test.outputs.run-id }}" in include_st
     assert "github-token: ${{ github.token }}" in include_st
     assert "artifact-ids: ${{ steps.system-test.outputs.artifact-id }}" in include_st
     assert "merge-multiple: true" in include_st
     assert "path: artifacts/site/system-test" in include_st
+    dl_pages = _step_block(
+        previews_text, "Download released Pages archive for system-test fallback"
+    )
+    assert "steps.system-test.outputs.source == 'pages-tar'" in dl_pages
+    assert "path: ${{ runner.temp }}/released-pages-tar" in dl_pages
+    extract_st = _step_block(
+        previews_text, "Extract released system-test report from Pages archive"
+    )
+    assert "steps.system-test.outputs.source == 'pages-tar'" in extract_st
+    assert "ARCHIVE_PATH: ${{ runner.temp }}/released-pages-tar/artifact.tar" in extract_st
     verify = _step_block(previews_text, "Verify released manual from verified tag")
     assert "task docs:verify" in verify
     assert (
         previews_text.index("- name: Build released manual from verified tag")
         < previews_text.index("- name: Resolve released system-test report artifact")
         < previews_text.index("- name: Include released system-test report")
+        < previews_text.index("- name: Download released Pages archive for system-test fallback")
+        < previews_text.index("- name: Extract released system-test report from Pages archive")
         < previews_text.index("- name: Verify released manual from verified tag")
         < previews_text.index("- name: Preserve published versioned reports")
     )
@@ -113,3 +129,91 @@ def test_versioned_reports_carry_forward_and_preserve_previous() -> None:
     assert previews_text.index(
         "- name: Preserve published versioned reports"
     ) < previews_text.index("- name: Assemble the released manual and open PR previews")
+
+
+def test_extract_system_test_fallback_script(tmp_path) -> None:
+    import io
+    import os
+    import subprocess
+    import sys
+    import tarfile
+    import textwrap
+
+    import yaml
+
+    previews = yaml.safe_load((WORKFLOWS / "manual-previews.yml").read_text())
+    step = next(
+        s
+        for s in previews["jobs"]["publish"]["steps"]
+        if s.get("name") == "Extract released system-test report from Pages archive"
+    )
+    script = textwrap.dedent(step["run"].split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0])
+
+    def make_tar(path, entries):
+        with tarfile.open(path, "w") as tf:
+            for name, content, kind in entries:
+                info = tarfile.TarInfo(name=name)
+                if kind == "symlink":
+                    info.type = tarfile.SYMTYPE
+                    info.linkname = content
+                    tf.addfile(info)
+                else:
+                    data = content.encode()
+                    info.size = len(data)
+                    tf.addfile(info, io.BytesIO(data))
+
+    good_tar = tmp_path / "good.tar"
+    make_tar(
+        good_tar,
+        [
+            ("./index.html", "<html>manual</html>", "file"),
+            ("./system-test/index.html", "<html>st</html>", "file"),
+            ("./system-test/nested/data.json", "{}", "file"),
+        ],
+    )
+    work = tmp_path / "work"
+    work.mkdir()
+    res = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=work,
+        env={**os.environ, "ARCHIVE_PATH": str(good_tar)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr
+    assert (work / "artifacts/site/system-test/index.html").read_text() == "<html>st</html>"
+    assert (work / "artifacts/site/system-test/nested/data.json").read_text() == "{}"
+    assert not (work / "artifacts/site/index.html").exists()
+
+    symlink_tar = tmp_path / "symlink.tar"
+    make_tar(
+        symlink_tar,
+        [
+            ("./system-test/index.html", "<html>st</html>", "file"),
+            ("./system-test/evil", "/etc/passwd", "symlink"),
+        ],
+    )
+    res = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=work,
+        env={**os.environ, "ARCHIVE_PATH": str(symlink_tar)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode != 0
+    assert "Unsupported tar member type" in res.stderr
+
+    missing_tar = tmp_path / "missing.tar"
+    make_tar(missing_tar, [("./index.html", "<html>manual</html>", "file")])
+    res = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=work,
+        env={**os.environ, "ARCHIVE_PATH": str(missing_tar)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode != 0
+    assert "system-test/index.html" in res.stderr
