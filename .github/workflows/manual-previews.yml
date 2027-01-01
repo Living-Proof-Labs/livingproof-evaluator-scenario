@@ -80,12 +80,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.parse, urllib.request
 
           repo = os.environ["GITHUB_REPOSITORY"]
           sha = os.environ["RELEASE_COMMIT"]
+          version = os.environ["RELEASE_VERSION"]
           token = os.environ["GH_TOKEN"]
           headers = {
               "Authorization": f"Bearer {token}",
@@ -106,6 +108,7 @@ jobs:
               "per_page": 100,
           })
           runs = get(f"https://api.github.com/repos/{repo}/actions/workflows/verify.yml/runs?{query}")
+          pages_fallback = None
           for run in runs.get("workflow_runs", []):
               if run.get("conclusion") != "success":
                   continue
@@ -119,14 +122,31 @@ jobs:
                       with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
                           out.write(f"artifact-id={art['id']}\n")
                           out.write(f"run-id={run_id}\n")
+                          out.write("source=system-test\n")
                       print(f"Resolved {expected} ({art['id']}) from run {run_id}")
                       raise SystemExit(0)
+              if pages_fallback is None and version:
+                  pages_name = f"github-pages-v{version}-{sha}-{run_id}-{attempt}"
+                  pages_q = urllib.parse.urlencode({"name": pages_name, "per_page": 10})
+                  pages_artifacts = get(f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/artifacts?{pages_q}")
+                  for art in pages_artifacts.get("artifacts", []):
+                      if art.get("name") == pages_name and art.get("expired") is False:
+                          pages_fallback = (art["id"], run_id, pages_name)
+                          break
+          if pages_fallback is not None:
+              art_id, run_id, pages_name = pages_fallback
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                  out.write(f"artifact-id={art_id}\n")
+                  out.write(f"run-id={run_id}\n")
+                  out.write("source=pages-tar\n")
+              print(f"Resolved fallback {pages_name} ({art_id}) from run {run_id}")
+              raise SystemExit(0)
           raise SystemExit(
-              f"No unexpired scenario-candidate-report-pass artifact found for passing push Verify run at {sha}"
+              f"No unexpired scenario-candidate-report-pass or github-pages-v{version} artifact found for passing push Verify run at {sha}"
           )
           PY
       - name: Include released system-test report
-        if: steps.release.outputs.has-release == 'true'
+        if: steps.release.outputs.has-release == 'true' && steps.system-test.outputs.source == 'system-test'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           repository: ${{ github.repository }}
@@ -135,6 +155,62 @@ jobs:
           artifact-ids: ${{ steps.system-test.outputs.artifact-id }}
           merge-multiple: true
           path: artifacts/site/system-test
+      - name: Download released Pages archive for system-test fallback
+        if: steps.release.outputs.has-release == 'true' && steps.system-test.outputs.source == 'pages-tar'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.system-test.outputs.run-id }}
+          github-token: ${{ github.token }}
+          artifact-ids: ${{ steps.system-test.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/released-pages-tar
+      - name: Extract released system-test report from Pages archive
+        if: steps.release.outputs.has-release == 'true' && steps.system-test.outputs.source == 'pages-tar'
+        env:
+          ARCHIVE_PATH: ${{ runner.temp }}/released-pages-tar/artifact.tar
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, posixpath, shutil, tarfile
+
+          archive = pathlib.Path(os.environ["ARCHIVE_PATH"])
+          dest = pathlib.Path("artifacts/site/system-test")
+          if dest.exists():
+              shutil.rmtree(dest)
+          dest.mkdir(parents=True, exist_ok=True)
+          dest_root = dest.resolve()
+
+          extracted = 0
+          with tarfile.open(archive, "r:") as tf:
+              for member in tf.getmembers():
+                  normalized = posixpath.normpath(member.name.replace("\\", "/"))
+                  if normalized.startswith("./"):
+                      normalized = normalized[2:]
+                  if normalized == "system-test":
+                      continue
+                  if not normalized.startswith("system-test/"):
+                      continue
+                  rel = normalized[len("system-test/"):]
+                  if not rel or rel.startswith("/") or ".." in rel.split("/"):
+                      raise SystemExit(f"Unsafe tar member path: {member.name!r}")
+                  if member.issym() or member.islnk() or not (member.isfile() or member.isdir()):
+                      raise SystemExit(f"Unsupported tar member type: {member.name!r}")
+                  target = (dest_root / rel).resolve()
+                  if dest_root not in target.parents:
+                      raise SystemExit(f"Tar member escapes destination: {member.name!r}")
+                  if member.isdir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      src = tf.extractfile(member)
+                      assert src is not None
+                      with src, open(target, "wb") as out:
+                          shutil.copyfileobj(src, out)
+                      extracted += 1
+          if not (dest_root / "index.html").is_file():
+              raise SystemExit(f"Released Pages archive did not contain system-test/index.html (extracted {extracted} files)")
+          print(f"Extracted {extracted} files from {archive} into {dest}")
+          PY
       - name: Verify released manual from verified tag
         if: steps.release.outputs.has-release == 'true'
         run: task docs:verify
