@@ -139,15 +139,9 @@ def test_extract_system_test_fallback_script(tmp_path) -> None:
     import tarfile
     import textwrap
 
-    import yaml
-
-    previews = yaml.safe_load((WORKFLOWS / "manual-previews.yml").read_text())
-    step = next(
-        s
-        for s in previews["jobs"]["publish"]["steps"]
-        if s.get("name") == "Extract released system-test report from Pages archive"
-    )
-    script = textwrap.dedent(step["run"].split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0])
+    previews_text = (WORKFLOWS / "manual-previews.yml").read_text()
+    step_text = _step_block(previews_text, "Extract released system-test report from Pages archive")
+    script = textwrap.dedent(step_text.split("<<'PY'\n", 1)[1].rsplit("\n          PY", 1)[0])
 
     def make_tar(path, entries):
         with tarfile.open(path, "w") as tf:
@@ -157,63 +151,60 @@ def test_extract_system_test_fallback_script(tmp_path) -> None:
                     info.type = tarfile.SYMTYPE
                     info.linkname = content
                     tf.addfile(info)
+                elif kind == "link":
+                    info.type = tarfile.LNKTYPE
+                    info.linkname = content
+                    tf.addfile(info)
+                elif kind == "fifo":
+                    info.type = tarfile.FIFOTYPE
+                    tf.addfile(info)
                 else:
                     data = content.encode()
                     info.size = len(data)
                     tf.addfile(info, io.BytesIO(data))
 
-    good_tar = tmp_path / "good.tar"
-    make_tar(
-        good_tar,
+    def run_case(name, entries):
+        archive = tmp_path / f"{name}.tar"
+        work = tmp_path / name
+        work.mkdir()
+        make_tar(archive, entries)
+        res = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=work,
+            env={**os.environ, "ARCHIVE_PATH": str(archive)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return work, res
+
+    good_work, res = run_case(
+        "good",
         [
             ("./index.html", "<html>manual</html>", "file"),
             ("./system-test/index.html", "<html>st</html>", "file"),
             ("./system-test/nested/data.json", "{}", "file"),
+            ("./system-test/../outside.txt", "blocked", "file"),
         ],
-    )
-    work = tmp_path / "work"
-    work.mkdir()
-    res = subprocess.run(
-        [sys.executable, "-c", script],
-        cwd=work,
-        env={**os.environ, "ARCHIVE_PATH": str(good_tar)},
-        capture_output=True,
-        text=True,
-        check=False,
     )
     assert res.returncode == 0, res.stderr
-    assert (work / "artifacts/site/system-test/index.html").read_text() == "<html>st</html>"
-    assert (work / "artifacts/site/system-test/nested/data.json").read_text() == "{}"
-    assert not (work / "artifacts/site/index.html").exists()
+    assert (good_work / "artifacts/site/system-test/index.html").read_text() == "<html>st</html>"
+    assert (good_work / "artifacts/site/system-test/nested/data.json").read_text() == "{}"
+    assert not (good_work / "artifacts/site/index.html").exists()
+    assert not (good_work / "artifacts/site/outside.txt").exists()
 
-    symlink_tar = tmp_path / "symlink.tar"
-    make_tar(
-        symlink_tar,
-        [
-            ("./system-test/index.html", "<html>st</html>", "file"),
-            ("./system-test/evil", "/etc/passwd", "symlink"),
-        ],
-    )
-    res = subprocess.run(
-        [sys.executable, "-c", script],
-        cwd=work,
-        env={**os.environ, "ARCHIVE_PATH": str(symlink_tar)},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert res.returncode != 0
-    assert "Unsupported tar member type" in res.stderr
+    for bad_name, bad_entry in (
+        ("symlink", ("./system-test/evil", "/etc/passwd", "symlink")),
+        ("hardlink", ("./system-test/evil", "./index.html", "link")),
+        ("fifo", ("./system-test/pipe", "", "fifo")),
+    ):
+        _, res = run_case(
+            bad_name,
+            [("./system-test/index.html", "<html>st</html>", "file"), bad_entry],
+        )
+        assert res.returncode != 0, bad_name
+        assert "Unsupported tar member type" in res.stderr
 
-    missing_tar = tmp_path / "missing.tar"
-    make_tar(missing_tar, [("./index.html", "<html>manual</html>", "file")])
-    res = subprocess.run(
-        [sys.executable, "-c", script],
-        cwd=work,
-        env={**os.environ, "ARCHIVE_PATH": str(missing_tar)},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    _, res = run_case("missing", [("./index.html", "<html>manual</html>", "file")])
     assert res.returncode != 0
     assert "system-test/index.html" in res.stderr
