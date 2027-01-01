@@ -55,7 +55,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@03ce7c8a170378e63349455348db39a8e965b07d # v1.4.15
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@3e95de7fbab6f23e5659438278026e3ec9c70978 # v1.4.16
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_scenario
@@ -943,7 +943,7 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=all)"
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@03ce7c8a170378e63349455348db39a8e965b07d # v1.4.15
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@3e95de7fbab6f23e5659438278026e3ec9c70978 # v1.4.16
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_scenario
@@ -1031,7 +1031,7 @@ jobs:
       group: scenario-pypi-queue-${{ github.sha }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@03ce7c8a170378e63349455348db39a8e965b07d # v1.4.15
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@3e95de7fbab6f23e5659438278026e3ec9c70978 # v1.4.16
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
