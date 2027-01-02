@@ -9,6 +9,7 @@ import json
 import shutil
 import socket
 import subprocess
+from importlib import resources
 from pathlib import Path
 
 import pytest
@@ -222,17 +223,49 @@ def test_scenario_hash_in_the_evidence_manifest_is_checked_before_run_json_exist
 
 
 def test_older_run_without_copies_uses_installed_packages_and_ignores_roots(tmp_path):
+    import livingproof_worlds
+
+    spec = (
+        resources.files("livingproof_scenario_parameters")
+        .joinpath("scenarios", SCENARIO, "parameters.json")
+        .read_bytes()
+    )
+    parameters = json.loads(spec)
+    identity = parameters["scenario"]
+    world_id, world_version = parameters["world"]["id"], parameters["world"]["content_version"]
+    world_bytes = livingproof_worlds.world_bytes(world_id, world_version)
+    world = {"id": world_id, "version": world_version, "sha256": _sha(world_bytes)}
     manifest = _copy(tmp_path, "centre")
-    _rewrite(manifest, lambda m: m.update(scenario=SCENARIO + "@0.2.0", world=dict(WORLD)))
+    _rewrite(
+        manifest,
+        lambda m: m.update(scenario=identity["id"] + "@" + identity["revision"], world=world),
+    )
     roots = tmp_path / "roots"
-    (roots / "worlds" / WORLD["id"] / WORLD["version"]).mkdir(parents=True)
-    (roots / "worlds" / WORLD["id"] / WORLD["version"] / "world.json").write_bytes(b"{}")
+    (roots / "worlds" / world_id / world_version).mkdir(parents=True)
+    (roots / "worlds" / world_id / world_version / "world.json").write_bytes(b"{}")
     plain = catalog_inputs(json.loads(manifest.read_text()), manifest_path=manifest)
     rooted = catalog_inputs(
         json.loads(manifest.read_text()), roots, roots / "nope", manifest_path=manifest
     )
-    assert plain == rooted
-    assert plain[0] == json.loads((BOUNDED / "world.json").read_bytes())
+    assert plain == rooted == (json.loads(world_bytes), parameters)
+
+
+def test_older_run_without_copies_refuses_a_different_installed_revision(tmp_path):
+    # Historical evidence stays on 0.2.0 even though the installed catalog
+    # has advanced. Grading it as the newer revision would be incorrect.
+    spec = (
+        resources.files("livingproof_scenario_parameters")
+        .joinpath("scenarios", SCENARIO, "parameters.json")
+        .read_bytes()
+    )
+    installed = json.loads(spec)["scenario"]["revision"]
+    assert installed != "0.2.0"
+    manifest = _copy(tmp_path, "centre")
+    _rewrite(manifest, lambda m: m.update(scenario=SCENARIO + "@0.2.0", world=dict(WORLD)))
+    code, err = _grade(manifest, tmp_path / "out")
+    assert code == 1
+    assert "not " + SCENARIO + "@0.2.0" in err
+    assert not (tmp_path / "out").exists()
 
 
 def _begin(recorded: dict | None) -> dict:
