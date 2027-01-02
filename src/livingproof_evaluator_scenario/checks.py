@@ -630,11 +630,12 @@ def fail_not_in_order(
                                 "failures": [failed],
                             },
                         )
+                failed = failure(name, None, crossing_time, "s", previous, seed, place=place_name)
                 if entered_at:
                     visited = ", ".join(item["place"] for item in entered_at)
                     text = (
-                        f"visited {visited} in order; stopped before {place_name} "
-                        f"without crossing the exit{_seed(seed)}"
+                        f"visited {visited} in order; did not reach {place_name} "
+                        f"before recording ended without crossing the exit{_seed(seed)}"
                     )
                 else:
                     text = (
@@ -643,7 +644,7 @@ def fail_not_in_order(
                     )
                 return assessment(
                     name,
-                    INSUFFICIENT,
+                    FAIL,
                     text,
                     eid,
                     {
@@ -651,6 +652,7 @@ def fail_not_in_order(
                         "threshold": ordered,
                         "time": previous,
                         "first_unreached": place_name,
+                        "failures": [failed],
                     },
                 )
             entered_at.append({"place": place_name, "time": entered})
@@ -676,18 +678,18 @@ def fail_not_in_order(
         previous = entered
     if crossing_time is None:
         visited = ", ".join(item["place"] for item in entered_at)
-        text = (
-            f"visited {visited} in order; exit was not crossed before recording ended{_seed(seed)}"
-        )
+        failed = failure(name, previous, crossing_time, "s", previous, seed)
+        text = f"visited {visited} in order; did not cross the exit{_seed(seed)}"
         return assessment(
             name,
-            INSUFFICIENT,
+            FAIL,
             text,
             eid,
             {
                 "observed": entered_at,
                 "threshold": ordered,
                 "time": previous,
+                "failures": [failed],
             },
         )
     text = f"passed through {', '.join(ordered)} before the exit{_seed(seed)}"

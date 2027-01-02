@@ -328,12 +328,13 @@ def test_partial_route_without_exit_reports_visited_waypoints_and_incomplete_evi
         world,
         through=["west", "corner"],
     )
-    assert partial["status"] == INSUFFICIENT
+    assert partial["status"] == FAIL
     assert partial["details"]["observed"] == [{"place": "west", "time": 0.5}]
     assert partial["details"]["first_unreached"] == "corner"
     assert partial["details"]["time"] == 0.5
+    assert partial["details"]["failures"][0]["place"] == "corner"
     assert "visited west in order" in partial["rationale"]
-    assert "stopped before corner" in partial["rationale"]
+    assert "did not reach corner" in partial["rationale"]
     assert "without crossing the exit" in partial["rationale"]
 
     # Visited all required waypoints in order, stopped before crossing the exit.
@@ -348,14 +349,14 @@ def test_partial_route_without_exit_reports_visited_waypoints_and_incomplete_evi
         world,
         through=["west", "corner"],
     )
-    assert all_visited_no_exit["status"] == INSUFFICIENT
+    assert all_visited_no_exit["status"] == FAIL
     assert all_visited_no_exit["details"]["observed"] == [
         {"place": "west", "time": 0.5},
         {"place": "corner", "time": 1.5},
     ]
     assert all_visited_no_exit["details"]["time"] == 1.5
     assert "visited west, corner in order" in all_visited_no_exit["rationale"]
-    assert "exit was not crossed" in all_visited_no_exit["rationale"]
+    assert "did not cross the exit" in all_visited_no_exit["rationale"]
 
     # Stopped before reaching even the first waypoint and without crossing the exit.
     none_visited = _grade(
@@ -369,9 +370,10 @@ def test_partial_route_without_exit_reports_visited_waypoints_and_incomplete_evi
         world,
         through=["west", "corner"],
     )
-    assert none_visited["status"] == INSUFFICIENT
+    assert none_visited["status"] == FAIL
     assert none_visited["details"]["observed"] == []
     assert none_visited["details"]["first_unreached"] == "west"
+    assert none_visited["details"]["failures"][0]["place"] == "west"
     assert "did not reach west" in none_visited["rationale"]
 
     # Proven order failure without an exit: entered corner before west.
@@ -389,6 +391,7 @@ def test_partial_route_without_exit_reports_visited_waypoints_and_incomplete_evi
     assert out_of_order_no_exit["status"] == FAIL
     assert out_of_order_no_exit["details"]["observed"] == [{"place": "west", "time": 1.5}]
     assert out_of_order_no_exit["details"]["failures"][0]["place"] == "corner"
+    assert "in order before the exit" in out_of_order_no_exit["rationale"]
 
     # Proven skipped waypoint without an exit: entered corner while skipping west.
     skipped_no_exit = _grade(
@@ -405,3 +408,18 @@ def test_partial_route_without_exit_reports_visited_waypoints_and_incomplete_evi
     assert skipped_no_exit["status"] == FAIL
     assert skipped_no_exit["details"]["observed"] == []
     assert skipped_no_exit["details"]["failures"][0]["place"] == "west"
+    assert "in order before the exit" in skipped_no_exit["rationale"]
+
+    # Missing place in world on a partial trace stays INSUFFICIENT_EVIDENCE.
+    unknown_place = _grade(
+        [check],
+        _observation(
+            [_sample(0.0, [-2.5, 0])],
+            end="time_limit",
+            exit_time=None,
+            duration_s=0.5,
+        ),
+        world,
+        through=["west", "nowhere"],
+    )
+    assert unknown_place["status"] == INSUFFICIENT
