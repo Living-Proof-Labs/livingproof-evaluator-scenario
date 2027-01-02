@@ -580,13 +580,85 @@ def fail_not_in_order(
     crossing_time = None if crossing is None else crossing[0]
     entered_at = []
     previous = None
-    for place_name in ordered:
+    for idx, place_name in enumerate(ordered):
         place = places.get(place_name)
         if place is None:
             return _insufficient(name, f"place {place_name}", eid, seed)
         entered = next((sample[0] for sample in samples if _contains(place, sample)), None)
-        late = entered is None or crossing_time is None or entered > crossing_time
         out_of_order = previous is not None and entered is not None and entered < previous
+        if crossing_time is None:
+            if out_of_order:
+                failed = failure(name, entered, crossing_time, "s", entered, seed, place=place_name)
+                text = f"did not pass through {place_name} in order before the exit{_seed(seed)}"
+                return assessment(
+                    name,
+                    FAIL,
+                    text,
+                    eid,
+                    {
+                        "observed": entered_at,
+                        "threshold": ordered,
+                        "time": entered,
+                        "failures": [failed],
+                    },
+                )
+            if entered is None:
+                for later_name in ordered[idx + 1 :]:
+                    later_place = places.get(later_name)
+                    if later_place is None:
+                        return _insufficient(name, f"place {later_name}", eid, seed)
+                    later_entered = next(
+                        (sample[0] for sample in samples if _contains(later_place, sample)), None
+                    )
+                    if later_entered is not None:
+                        failed = failure(
+                            name, None, crossing_time, "s", None, seed, place=place_name
+                        )
+                        text = (
+                            f"did not pass through {place_name} in order before the exit"
+                            f"{_seed(seed)}"
+                        )
+                        return assessment(
+                            name,
+                            FAIL,
+                            text,
+                            eid,
+                            {
+                                "observed": entered_at,
+                                "threshold": ordered,
+                                "time": None,
+                                "failures": [failed],
+                            },
+                        )
+                failed = failure(name, None, crossing_time, "s", previous, seed, place=place_name)
+                if entered_at:
+                    visited = ", ".join(item["place"] for item in entered_at)
+                    text = (
+                        f"visited {visited} in order; did not reach {place_name} "
+                        f"before recording ended without crossing the exit{_seed(seed)}"
+                    )
+                else:
+                    text = (
+                        f"did not reach {place_name} before recording ended "
+                        f"without crossing the exit{_seed(seed)}"
+                    )
+                return assessment(
+                    name,
+                    FAIL,
+                    text,
+                    eid,
+                    {
+                        "observed": entered_at,
+                        "threshold": ordered,
+                        "time": previous,
+                        "first_unreached": place_name,
+                        "failures": [failed],
+                    },
+                )
+            entered_at.append({"place": place_name, "time": entered})
+            previous = entered
+            continue
+        late = entered is None or entered > crossing_time
         if late or out_of_order:
             failed = failure(name, entered, crossing_time, "s", entered, seed, place=place_name)
             text = f"did not pass through {place_name} in order before the exit{_seed(seed)}"
@@ -604,6 +676,22 @@ def fail_not_in_order(
             )
         entered_at.append({"place": place_name, "time": entered})
         previous = entered
+    if crossing_time is None:
+        visited = ", ".join(item["place"] for item in entered_at)
+        failed = failure(name, previous, crossing_time, "s", previous, seed)
+        text = f"visited {visited} in order; did not cross the exit{_seed(seed)}"
+        return assessment(
+            name,
+            FAIL,
+            text,
+            eid,
+            {
+                "observed": entered_at,
+                "threshold": ordered,
+                "time": previous,
+                "failures": [failed],
+            },
+        )
     text = f"passed through {', '.join(ordered)} before the exit{_seed(seed)}"
     return assessment(
         name, PASS, text, eid, {"observed": entered_at, "threshold": ordered, "time": crossing_time}

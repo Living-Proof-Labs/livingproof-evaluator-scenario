@@ -29,6 +29,7 @@ from test_media_run import MANIFEST
 
 LIMITS = {"time_limit": 27.0, "lateral_limit": 0.49, "half_width": 0.75, "fall_height": 0.5}
 LATE = [(-2.5, 0.0), (-2.5, 3.2), (0.0, 3.2), (0.0, 0.0)]
+PARTIAL = [(-2.5, 0.0), (-1.8, 0.0)]
 MID = {"name": "mid", "type": "region", "x": [-2.2, -1.5], "y": [-0.75, 0.75]}
 
 
@@ -70,6 +71,9 @@ def _verdict(status):
         (THROUGH, ["mid", "corner"], "PASS"),
         (THROUGH, ["corner", "mid"], "FAIL"),
         (THROUGH, ["corner", "nowhere"], "INCONCLUSIVE"),
+        (PARTIAL, ["mid", "corner"], "FAIL"),
+        (PARTIAL, ["mid"], "FAIL"),
+        (PARTIAL, ["corner", "mid"], "FAIL"),
     ],
 )
 def test_media_and_trial_paths_agree_on_corner_turned(tmp_path, points, through, expected) -> None:
@@ -78,6 +82,9 @@ def test_media_and_trial_paths_agree_on_corner_turned(tmp_path, points, through,
     assert got["verdict"] == _verdict(trial["status"]) == expected, (got, trial["status"])
     assert "reason" not in got
     assert got["summary"] == trial["rationale"]
+    if points is PARTIAL and through == ["mid", "corner"]:
+        assert "visited mid in order" in got["summary"]
+        assert "did not reach corner" in got["summary"]
 
 
 def test_citation_digest_is_the_trial_paths_for_the_same_parameter_document(tmp_path) -> None:

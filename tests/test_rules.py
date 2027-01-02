@@ -9,7 +9,7 @@ so this scenario is not the frozen one.
 import json
 from pathlib import Path
 
-from livingproof_evaluator_scenario.checks import PASS, assess, trace_crosses
+from livingproof_evaluator_scenario.checks import FAIL, INSUFFICIENT, PASS, assess, trace_crosses
 from livingproof_evaluator_scenario.compat import frozen_observation_format, straight_route
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -305,3 +305,121 @@ def test_a_bent_route_is_graded_without_the_straight_exit():
     assert [item["status"] for item in got] == [PASS] * 5
     assert got[0]["details"]["observed"] == 3.0
     assert got[-1]["details"]["observed"][0]["place"] == "corner"
+
+
+def test_partial_route_without_exit_reports_visited_waypoints_and_incomplete_evidence():
+    case = _case()
+    check = {
+        "evaluator": "through-place",
+        "measure": "passes-through-places",
+        "fail_when": "not-in-order",
+    }
+    world = _world(case, [WEST, CORNER])
+
+    # Visited west at 0.5 s, stopped before corner and without crossing the exit.
+    partial = _grade(
+        [check],
+        _observation(
+            [_sample(0.0, [-2.5, 0]), _sample(0.5, [-2, 0]), _sample(1.0, [-1.0, 0])],
+            end="time_limit",
+            exit_time=None,
+            duration_s=1.0,
+        ),
+        world,
+        through=["west", "corner"],
+    )
+    assert partial["status"] == FAIL
+    assert partial["details"]["observed"] == [{"place": "west", "time": 0.5}]
+    assert partial["details"]["first_unreached"] == "corner"
+    assert partial["details"]["time"] == 0.5
+    assert partial["details"]["failures"][0]["place"] == "corner"
+    assert "visited west in order" in partial["rationale"]
+    assert "did not reach corner" in partial["rationale"]
+    assert "without crossing the exit" in partial["rationale"]
+
+    # Visited all required waypoints in order, stopped before crossing the exit.
+    all_visited_no_exit = _grade(
+        [check],
+        _observation(
+            [_sample(0.5, [-2, 0]), _sample(1.5, [0, 0])],
+            end="time_limit",
+            exit_time=None,
+            duration_s=1.5,
+        ),
+        world,
+        through=["west", "corner"],
+    )
+    assert all_visited_no_exit["status"] == FAIL
+    assert all_visited_no_exit["details"]["observed"] == [
+        {"place": "west", "time": 0.5},
+        {"place": "corner", "time": 1.5},
+    ]
+    assert all_visited_no_exit["details"]["time"] == 1.5
+    assert "visited west, corner in order" in all_visited_no_exit["rationale"]
+    assert "did not cross the exit" in all_visited_no_exit["rationale"]
+
+    # Stopped before reaching even the first waypoint and without crossing the exit.
+    none_visited = _grade(
+        [check],
+        _observation(
+            [_sample(0.0, [-2.5, 0])],
+            end="time_limit",
+            exit_time=None,
+            duration_s=0.5,
+        ),
+        world,
+        through=["west", "corner"],
+    )
+    assert none_visited["status"] == FAIL
+    assert none_visited["details"]["observed"] == []
+    assert none_visited["details"]["first_unreached"] == "west"
+    assert none_visited["details"]["failures"][0]["place"] == "west"
+    assert "did not reach west" in none_visited["rationale"]
+
+    # Proven order failure without an exit: entered corner before west.
+    out_of_order_no_exit = _grade(
+        [check],
+        _observation(
+            [_sample(0.5, [0, 0]), _sample(1.5, [-2, 0])],
+            end="time_limit",
+            exit_time=None,
+            duration_s=1.5,
+        ),
+        world,
+        through=["west", "corner"],
+    )
+    assert out_of_order_no_exit["status"] == FAIL
+    assert out_of_order_no_exit["details"]["observed"] == [{"place": "west", "time": 1.5}]
+    assert out_of_order_no_exit["details"]["failures"][0]["place"] == "corner"
+    assert "in order before the exit" in out_of_order_no_exit["rationale"]
+
+    # Proven skipped waypoint without an exit: entered corner while skipping west.
+    skipped_no_exit = _grade(
+        [check],
+        _observation(
+            [_sample(0.5, [-2.5, 0]), _sample(1.0, [0, 0])],
+            end="time_limit",
+            exit_time=None,
+            duration_s=1.0,
+        ),
+        world,
+        through=["west", "corner"],
+    )
+    assert skipped_no_exit["status"] == FAIL
+    assert skipped_no_exit["details"]["observed"] == []
+    assert skipped_no_exit["details"]["failures"][0]["place"] == "west"
+    assert "in order before the exit" in skipped_no_exit["rationale"]
+
+    # Missing place in world on a partial trace stays INSUFFICIENT_EVIDENCE.
+    unknown_place = _grade(
+        [check],
+        _observation(
+            [_sample(0.0, [-2.5, 0])],
+            end="time_limit",
+            exit_time=None,
+            duration_s=0.5,
+        ),
+        world,
+        through=["west", "nowhere"],
+    )
+    assert unknown_place["status"] == INSUFFICIENT
