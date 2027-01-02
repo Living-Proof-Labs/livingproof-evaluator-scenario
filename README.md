@@ -1,7 +1,6 @@
 # livingproof-evaluator-scenario
 
-**Start here: documentation** — [manual source](docs/index.md).
-Publication is pending; this link does not claim a live deployment.
+**Start here: documentation** — [rendered manual](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/) ([manual source](docs/index.md)).
 
 Deterministic scenario evaluator for Living Proof Labs robot capability specifications.
 
